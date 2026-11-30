@@ -5,6 +5,7 @@ import { fb } from '../../services/firebase/firebase-init.js';
 const I = {
     jobs: '<path d="M3 8h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM9 8V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V8M3 13h18"/>',
     courses: '<path d="M3 9.5 12 5l9 4.5-9 4.5zM7 12v4.2c0 1 2.2 2.3 5 2.3s5-1.3 5-2.3V12"/>',
+    guide: '<path d="M12 3.5l2.2 5.3 5.3 2.2-5.3 2.2L12 18.5l-2.2-5.3L4.5 11l5.3-2.2zM18.5 3v3M17 4.5h3"/>',
     library: '<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H11v17H5.5A1.5 1.5 0 0 0 4 21.5zM20 4.5A1.5 1.5 0 0 0 18.5 3H13v17h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>',
     groups: '<path d="M12 3 4 6v5.5c0 4.5 3.2 8 8 9.5 4.8-1.5 8-5 8-9.5V6zM9 12l2 2 4-4"/>',
     community: '<circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 6a3 3 0 0 1 0 6M17.5 14.2A5.5 5.5 0 0 1 21 19"/>',
@@ -28,7 +29,7 @@ function html() {
     const me = S.me;
     const main = [link('#/jobs', 'jobs', 'jobs', 'Jobs &amp; Internships'), link('#/courses', 'courses', 'courses', 'Courses')];
     if (me) {
-        main.push(link('#/library', 'library', 'library', 'Library'), link('#/community', 'community', 'community', 'Community'), link('#/groups', 'groups', 'groups', 'Groups'), link('#/liked', 'liked', 'liked', 'Liked'));
+        main.push(link('#/library', 'library', 'library', 'Library'), me.role === 'user' ? link('#/guide', 'guide', 'guide', 'Guide') : '', link('#/community', 'community', 'community', 'Community'), link('#/groups', 'groups', 'groups', 'Groups'), link('#/liked', 'liked', 'liked', 'Liked'));
     }
     const more = me
         ? [link('#/dashboard', 'dashboard', 'dash', 'Dashboard'), me.role === 'user' ? link('#/profile', 'profile', 'me', 'My profile') : '']

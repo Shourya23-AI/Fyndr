@@ -29,6 +29,7 @@ import { communityView } from '../features/community/community.view.js';
 import { groupsView } from '../features/groups/groups.view.js';
 import { likedView } from '../features/liked/liked.view.js';
 import { libraryView } from '../features/library/library.actions.js';
+import { guideView } from '../features/guide/guide.page.js';
 // Hash router: '#/organizations', '#/dashboard', ... Decides which page to draw and redirects people who are signed out or not set up yet.
 export async function route() {
     const rid = route.n = (route.n || 0) + 1;
@@ -93,8 +94,8 @@ export async function route() {
         }
         r = '';
     }
-    if (r === 'apply' && S.me && S.me.role !== 'user') {
-        r = 'dashboard';
+    if (['apply', 'guide'].includes(r) && S.me && S.me.role !== 'user') {
+        r = 'dashboard'; // applying and the career guide are for students only
     }
     if (S.me?.role === 'user' && !S.me.onboarded && r !== 'phone') {
         r = 'profile';
@@ -135,7 +136,7 @@ export async function route() {
             }, register: () => {
                 home();
                 openAuth('signup');
-            }, jobs: () => browse('jobs'), courses: () => browse('courses'), community: communityView, groups: groupsView, liked: () => likedView(), library: libraryView, organizations: orgPage, proof: proofView, forgot: () => authView('forgot'), verify: () => authView('verify'), setup: () => authView('setup'), dashboard, notifications: notifyView, profile: () => (S.me?.role === 'user' && !S.me.onboarded ? setupView() : profileView()), phone: phoneView, terms: termsView, privacy: privacyView, contact: contactView, reset: resetView, consent: consentView, apply: applyView
+            }, jobs: () => browse('jobs'), courses: () => browse('courses'), community: communityView, groups: groupsView, liked: () => likedView(), library: libraryView, guide: guideView, organizations: orgPage, proof: proofView, forgot: () => authView('forgot'), verify: () => authView('verify'), setup: () => authView('setup'), dashboard, notifications: notifyView, profile: () => (S.me?.role === 'user' && !S.me.onboarded ? setupView() : profileView()), phone: phoneView, terms: termsView, privacy: privacyView, contact: contactView, reset: resetView, consent: consentView, apply: applyView
         }[r] || home)();
         askAnalytics();
         checkNow(); // looks for application updates and new matches in the background (candidates only, at most every 10 minutes)

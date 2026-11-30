@@ -67,3 +67,6 @@
 .mh .gd{border-radius:24px}
 }
 @media (max-width:560px){.mh-list{grid-template-columns:minmax(0,1fr)}.mh .gd-msgs{height:clamp(280px,52vh,440px)}}
+/* The Guide page (#/guide): a heading, then the guide chat */
+.mh-guide-top{padding:clamp(40px,6vw,88px) 0 clamp(20px,3vw,36px)}
+.mh-guide-top h1{margin:0;font-size:clamp(40px,5.4vw,72px);line-height:1.05;letter-spacing:-.02em;overflow-wrap:anywhere}

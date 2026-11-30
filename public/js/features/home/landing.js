@@ -2,7 +2,7 @@ import { $ } from '../../core/dom.js';
 import { SPEC } from './specimen.js';
 import { memberLanding } from './member.js';
 // Logged-out home page: a hero, a worked example, how it works, honest labels, numbers, closing call to action.
-// The career guide itself is members-only: it is mounted on the signed-in landing page (member.js) and nowhere else.
+// The career guide itself is members-only: it has its own page, #/guide (the Guide tab, guide/guide.page.js), and nowhere else.
 const STEPS = [
     ['Say the job you want', 'Type it in your own words, or tap an example.'],
     ['See where you stand', 'The guide checks your qualification and skills against what that job usually asks for.'],

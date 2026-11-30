@@ -15,7 +15,7 @@ export const skeleton = kind => (KINDS[kind] || KINDS.center)();
 // Which placeholder fits a route (used while a page is still loading).
 export const skeletonFor = (route, signedIn) => {
     const r = (route || '').split('?')[0];
-    if (['jobs', 'courses', 'library', 'community', 'groups', 'liked'].includes(r.split('/')[0]) || (r === '' && signedIn)) {
+    if (['jobs', 'courses', 'library', 'guide', 'community', 'groups', 'liked'].includes(r.split('/')[0]) || (r === '' && signedIn)) {
         return 'list';
     }
     if (r === 'dashboard') {
