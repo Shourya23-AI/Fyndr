@@ -95,3 +95,6 @@ Versions follow [Semantic Versioning](https://semver.org): MAJOR.MINOR.PATCH. MA
 
 ## Vercel fix
 - Vercel was deploying the Node server (server.js) as a function and every page failed. Added .vercelignore, "framework": null in vercel.json, Node 22.x, and test/vercel-config.test.js.
+
+## Many AI keys
+- api-keys/keys.txt, AI_API_KEYS and AI_API_KEY form a key pool (server/lib/api-keys.js): the next key is used when one runs out of quota or is rejected. Daily allowance is 700 per key.

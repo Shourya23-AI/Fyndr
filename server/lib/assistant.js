@@ -9,7 +9,7 @@ const { gate, BLOCKED } = require('./scope');
 const { cache, budget, questionKey } = require('./answer-cache');
 
 // Free route: set AI_API_KEY (a Groq key works) and the server talks to that OpenAI-compatible API. Without a key it uses Ollama (your own Llama).
-const AI_KEY = process.env.AI_API_KEY || '';
+const { pool, withKeys } = require('./api-keys'); // one or many keys (api-keys/keys.txt, AI_API_KEYS, AI_API_KEY): the next one is used when a key runs out
 const AI_BASE = (process.env.AI_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
 const AI_MODEL = process.env.AI_MODEL || 'llama-3.1-8b-instant';
 const OLLAMA_URL = (process.env.OLLAMA_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
@@ -121,11 +121,12 @@ async function ask(question, history, me, guideIn) {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
     try {
-        const r = AI_KEY
-            ? await fetch(AI_BASE + '/chat/completions', {
-                method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + AI_KEY }, signal: ctl.signal,
+        const hosted = pool.count() > 0;
+        const r = hosted
+            ? await withKeys(pool, key => fetch(AI_BASE + '/chat/completions', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, signal: ctl.signal,
                 body: JSON.stringify({ model: AI_MODEL, messages, temperature: 0.3, max_tokens: 400 })
-            })
+            }))
             : await fetch(OLLAMA_URL + '/api/chat', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
                 body: JSON.stringify({ model: OLLAMA_MODEL, stream: false, messages, options: { temperature: 0.3, num_predict: 400, num_ctx: 4096 } })
@@ -139,7 +140,7 @@ async function ask(question, history, me, guideIn) {
             throw new Error('AI provider answered ' + r.status);
         }
         const d = await r.json();
-        const text = String(AI_KEY ? d?.choices?.[0]?.message?.content : d?.message?.content || '').trim().slice(0, 1500);
+        const text = String(hosted ? d?.choices?.[0]?.message?.content : d?.message?.content || '').trim().slice(0, 1500);
         if (!text) {
             throw new Error('Empty answer');
         }

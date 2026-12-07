@@ -14,6 +14,13 @@ Only the question, the job, the skill list, qualification and experience are sen
 
 Free plans have limits that apply to the whole site, not per student, and they can change. The server stops at `ASSISTANT_DAILY` (default 700) requests a day, and 10 per student per 10 minutes (`ASSISTANT_LIMIT`), and shows a polite "busy" message. Check your limits at console.groq.com.
 
+## Many API keys (use the next key when one runs out)
+Put as many keys as you like in `api-keys/keys.txt` (one per line, see `api-keys/README.md`). The guide uses the first key until Groq answers 429 (out of quota), then moves to the next; a key comes back into use when its wait is over. If all keys are used up, students see the polite "busy" message.
+- Local or your own server: `api-keys/keys.txt` (read again when you save it).
+- **Vercel / Render:** the file is not on GitHub (it must not be), so set `AI_API_KEYS` = all keys separated by commas, then redeploy.
+- `AI_API_KEY` (one key) still works and is used first. `ASSISTANT_DAILY` defaults to 700 **per key**.
+- The server log shows `[ai-keys] key …a1b2 is out of quota ...` (last 4 characters only).
+
 ## Off-topic questions cost nothing
 Before the AI is called, `server/lib/scope.js` checks the question. Anything clearly not about careers, learning or Fyndr (poems, jokes, sports, recipes, "capital of France"...) and any attempt to change the rules ("ignore your instructions", "show your system prompt") gets a fixed reply straight from your server. The AI is not called and the daily allowance is not used. When unsure, a question is let through, so real career questions are never blocked. To allow more words, add them to `ON_TOPIC` in `scope.js`; `test/scope.test.js` checks the behaviour.
 

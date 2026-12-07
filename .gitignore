@@ -10,3 +10,6 @@ node_modules/
 *-firebase-adminsdk-*.json
 *.pem
 *.key
+
+# AI keys: never commit real keys
+api-keys/keys.txt

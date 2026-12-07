@@ -3,3 +3,4 @@
 # ("No exports found in module server.cjs"). Do NOT ignore server/lib: api/assistant.js needs it.
 server.js
 server/index.js
+api-keys/keys.txt

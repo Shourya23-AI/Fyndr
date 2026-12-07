@@ -10,6 +10,7 @@
 //   - the question was written with no job plan but the person has skills in their profile (the reply would be about that person)
 //   - the question looks like it holds contact details
 const crypto = require('crypto');
+const { pool } = require('./api-keys');
 
 const OFF = process.env.ANSWER_CACHE === 'off';
 const TTL_MIN = Number(process.env.ANSWER_CACHE_MINUTES) || 360; // how long a stored reply may be served (6 hours)
@@ -100,13 +101,15 @@ function createCache({ ttlMs = TTL_MIN * 60e3, max = MAX_ENTRIES, now = Date.now
 
 // The daily allowance for the whole site (ASSISTANT_DAILY, default 700). Free AI plans cap requests per day: stop politely before the provider does.
 // Only real calls to the AI spend it: a refused question or a cached reply does not.
-function createBudget(limit = Number(process.env.ASSISTANT_DAILY) || 700, today = () => new Date().toISOString().slice(0, 10)) {
+// With several keys (api-keys/keys.txt) the allowance grows with them: 700 per key, unless ASSISTANT_DAILY is set (then that number is used).
+const defaultLimit = () => Number(process.env.ASSISTANT_DAILY) || 700 * Math.max(1, pool.count());
+function createBudget(limit = defaultLimit, today = () => new Date().toISOString().slice(0, 10)) {
     let day = { d: '', n: 0 };
     return {
         spend() {
             const d = today();
             day = day.d === d ? day : { d, n: 0 };
-            return ++day.n <= limit;
+            return ++day.n <= (typeof limit === 'function' ? limit() : limit);
         },
         used: () => day.n
     };
