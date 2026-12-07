@@ -22,7 +22,7 @@ R('POST', '/api/assistant', 'fb', async ({ fb, user, body }) => {
         .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
         .map(m => ({ role: m.role, content: m.content.slice(0, 800) }));
     try {
-        return await ask(message, history, user && { name: user.name, skills: user.skills, location: user.location }, body.guide);
+        return await ask(message, history, user && { skills: user.skills }, body.guide);
     } catch (e) {
         if (e && e.busy) {
             bad(503, 'The guide is busy right now. Please try again in a little while.');

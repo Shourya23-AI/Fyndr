@@ -1,4 +1,4 @@
-import { pick, send, restart, jump, startWith } from './guide.view.js';
+import { pick, send, restart, jump, startWith, rateIt, openPrev, delPrev } from './guide.view.js';
 import { S } from '../../core/state.js';
 // Click and submit handlers for the career guide (wired in core/events.js).
 export const actions = {
@@ -6,6 +6,9 @@ export const actions = {
     'guide-reset': () => restart(),
     'guide-jump': () => jump(),
     'guide-start': (b, id) => startWith(id),
+    'guide-rate': (b, id, s) => rateIt(b, id, s),
+    'guide-chat-open': (b, id) => openPrev(id),
+    'guide-chat-del': (b, id) => delPrev(b, id),
     // opens the jobs page already searching for the dream job
     'guide-openings': (b, id) => {
         S.f.q = String(id || '').slice(0, 80);

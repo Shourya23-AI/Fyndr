@@ -20,6 +20,7 @@ import { POLICY_VERSION } from '../../features/legal/constants.js';
 import { ADMIN_EMAILS } from './config.js';
 import { trustScore, decide } from '../../features/trust/trust.js';
 import { cleanBasics } from '../../features/profile/basics.rules.js';
+import { aggregateFeedback } from '../../features/guide/guide.chat.rules.js';
 import { cleanReport, cleanTitle, cleanOrg, isCatalogId, reportId } from '../../features/report/report.rules.js';
 import { isExpired, dropExpired } from '../../features/listings/expiry.js';
 import { QUAL, EXP, JT, ORG_TYPES, IMG_MAX, now, lc, bad, isMain, isFree, gmailAllowed, pub, meOf, completion, cleanExtras, need, imgOk, filterListings, adminData, cleanForm, cleanImport, hash, studyFrom } from './helpers.js';
@@ -170,18 +171,20 @@ async function run(path, method, b, fu) {
     // Removes an account and everything that hangs off it: applications (with their resume copies), listings, saved items, files, phone claim.
     const purge = async u => {
         const org = u.role === 'org';
-        const [ls, ap, sv, rp] = await Promise.all([
+        const [ls, ap, sv, rp, ch, af] = await Promise.all([
             org ? m.getDocs(m.query(col('listings'), m.where('orgId', '==', u.id))) : { docs: [] },
             m.getDocs(m.query(col('applications'), m.where(org ? 'orgId' : 'userId', '==', u.id))),
             m.getDocs(m.collection(db, 'users', u.id, 'saved')),
-            m.getDocs(m.query(col('reports'), m.where('userId', '==', u.id))).catch(() => ({ docs: [] })) // (a person can only list their own reports if the rules allow it; staff deleting an account can)
+            m.getDocs(m.query(col('reports'), m.where('userId', '==', u.id))).catch(() => ({ docs: [] })), // (a person can only list their own reports if the rules allow it; staff deleting an account can)
+            m.getDocs(m.collection(db, 'users', u.id, 'chats')).catch(() => ({ docs: [] })), // saved guide chats
+            m.getDocs(m.query(col('aiFeedback'), m.where('userId', '==', u.id))).catch(() => ({ docs: [] })) // guide answer ratings
         ]);
         await dropApps(rows(ap));
         const bt = m.writeBatch(db);
         await dropBlob(bt, u.id, 'resume', u.resume?.chunks || 0);
         await dropBlob(bt, u.id, 'proof', u.proof?.chunks || 0);
         await bt.commit();
-        const refs = [...ls.docs.map(x => x.ref), ...sv.docs.map(x => x.ref), ...rp.docs.map(x => x.ref)];
+        const refs = [...ls.docs.map(x => x.ref), ...sv.docs.map(x => x.ref), ...rp.docs.map(x => x.ref), ...ch.docs.map(x => x.ref), ...af.docs.map(x => x.ref)];
         if (u.phone) {
             // The number may be shared: only the last account to leave removes it; the others just give up their place.
             const pr = ref('phones', digits(u.phone));
@@ -832,6 +835,12 @@ async function run(path, method, b, fu) {
             only('admin', 'moderator');
             const [as, ls, ap] = await Promise.all([m.getDocs(col('analytics')), m.getDocs(col('listings')), m.getDocs(col('applications'))]);
             return { analytics: rows(as), listings: rows(ls).map(l => ({ id: l.id, title: l.title, description: String(l.description || '').slice(0, 1500), status: l.status })), applicationDates: rows(ap).map(a => a.created) };
+        }
+        case 'GET /admin/ai-insights': {
+            // Staff only: the questions the guide refused most and the answers rated down most (no names; see features/guide/guide.chat.rules.js)
+            only('admin', 'moderator');
+            const fbk = await m.getDocs(m.query(col('aiFeedback'), m.limit(2000)));
+            return aggregateFeedback(rows(fbk));
         }
         case 'POST /admin/expire': {
             only('admin', 'moderator');

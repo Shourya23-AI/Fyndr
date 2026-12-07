@@ -1,0 +1,5 @@
+# Vercel serves public/ and the api/ functions only.
+# The Node server below is for Render / Docker (node server.js). If Vercel deploys it as a function, every page fails
+# ("No exports found in module server.cjs"). Do NOT ignore server/lib: api/assistant.js needs it.
+server.js
+server/index.js

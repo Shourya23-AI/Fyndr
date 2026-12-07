@@ -59,3 +59,18 @@
 .gd-live{margin:0 0 8px;color:var(--muted);font-size:12.5px}.gd-live:empty{display:none}
 .gd-link.gd-hit{border-color:var(--green);background:var(--ok-bg);color:var(--ok-fg)}
 button.gd-link{cursor:pointer;font-family:inherit}
+
+/* Thumbs under each AI answer, and the Previous chats list */
+.gd-rate{display:flex;align-items:center;gap:6px;margin-top:8px}
+.gd-th{display:grid;place-items:center;width:32px;height:32px;border:1px solid var(--line);border-radius:50%;background:var(--white);color:var(--muted);cursor:pointer}
+.gd-th svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.gd-th.down svg{transform:rotate(180deg)}
+.gd-th:hover{border-color:var(--green);color:var(--green)}.gd-th[aria-pressed="true"]{border-color:var(--green);background:var(--ok-bg);color:var(--ok-fg)}.gd-th.down[aria-pressed="true"]{border-color:var(--bad-fg);background:var(--bad-bg);color:var(--bad-fg)}
+.gd-thanks{color:var(--muted);font-size:12.5px}
+.gd-prev{margin-top:18px;padding:16px clamp(12px,3vw,22px);border:1px solid var(--line-soft);border-radius:20px;background:var(--white)}.gd-prev[hidden]{display:none}
+.gd-prev h3{margin:0 0 10px;font-size:17px}.gd-prev .desc{margin:10px 0 0;font-size:12.5px}
+.gd-prev-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.gd-prev-list li{display:flex;gap:8px;align-items:stretch}
+.gd-prev-open{display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:10px 14px;border:1px solid var(--line-soft);border-radius:14px;background:var(--paper);color:inherit;text-align:left;cursor:pointer;font-family:inherit}
+.gd-prev-open:hover{border-color:var(--green)}.gd-prev-open b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}.gd-prev-open small{color:var(--muted);font-size:12px}
+.gd-prev-del{flex:none;padding:0 12px;border:1px solid var(--line);border-radius:14px;background:var(--white);color:var(--bad-fg);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}.gd-prev-del:hover{border-color:var(--bad-fg)}
+@media (max-width:520px){.gd-prev-list li{flex-direction:column}.gd-prev-del{padding:8px 12px}}

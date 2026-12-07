@@ -9,7 +9,7 @@ import { loadCatalog } from '../catalog/catalog.js';
 import { tierText } from '../catalog/group.js';
 import { indexCourses, buildPlan } from './guide.courses.js';
 import { bookLinks, libraryHref, bestCopy } from './guide.books.js';
-import { askGuide, resetAsk } from './guide.ai.js';
+import { askGuideFull, resetAsk, rateAnswer, logRefused, openChat, forgetChat, whenSaved } from './guide.ai.js';
 import { buildRoadmap, roadmapText, totalWeeks, saveRoadmap, loadRoadmap, forgetRoadmap } from './guide.roadmap.js';
 // Career guide on the landing page: a chat that asks for the dream job, checks the person's qualifications and skills against it,
 // and says what is missing, then turns the gaps into a course plan (guide.courses.js), and finally into a 3-phase roadmap with books that can be saved and shared (guide.roadmap.js).
@@ -32,12 +32,14 @@ export function mountGuide(me) {
         root.remove(); // signed-out visitors, organizations and staff do not get the guide: it is for signed-in students only
         return;
     }
-    g = { id: (mountGuide.n = (mountGuide.n || 0) + 1), me, step: 'job', role: null, p: null, own: false, busy: false };
+    g = { id: (mountGuide.n = (mountGuide.n || 0) + 1), me, step: 'job', role: null, p: null, own: false, busy: false, savedGuide: null };
     root.innerHTML = `<div class="gd-intro"><h2>Tell us your dream job. We will map the way there.</h2><p class="lead">Answer a few quick questions and get an honest check of where you stand, what is missing and what to learn first.</p></div>
 <div class="gd" role="region" aria-label="Career guide chat"><div class="gd-top"><span class="gd-av" aria-hidden="true">F</span><div class="gd-who"><b>Fyndr guide</b><small>Your answers stay in this browser until you ask the guide a question.</small></div><button type="button" class="gd-reset" data-act="guide-reset">Start over</button></div>
 <div class="gd-msgs" id="gd-msgs" role="log" aria-live="polite"></div><div class="gd-quick" id="gd-quick"></div>
-<form class="gd-form" data-form="guide" autocomplete="off"><input id="gd-in" name="msg" maxlength="200" aria-label="Your answer" placeholder="Type your dream job"><button class="gd-send" aria-label="Send">${SEND}</button></form><p class="err gd-err"></p></div>`;
+<form class="gd-form" data-form="guide" autocomplete="off"><input id="gd-in" name="msg" maxlength="200" aria-label="Your answer" placeholder="Type your dream job"><button class="gd-send" aria-label="Send">${SEND}</button></form><p class="err gd-err"></p></div>
+<section class="gd-prev" id="gd-prev" aria-label="Previous chats" hidden></section>`;
     greet(g.id);
+    refreshPrev();
 }
 
 // ---------- chat plumbing ----------
@@ -225,17 +227,89 @@ async function step(id, t, s) {
 }
 
 // A typed question after the check: answered by the AI, using this person's job and gaps.
+const THUMB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v9H4v-9zM7 11l4-8c1.5 0 2.5 1 2.5 2.5V9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7"/></svg>';
+const thumbs = (i, r) => `<div class="gd-rate" role="group" aria-label="Was this answer helpful?"><button type="button" class="gd-th" data-act="guide-rate" data-id="${i}" data-s="up" aria-pressed="${r === 1}" aria-label="Helpful">${THUMB}</button><button type="button" class="gd-th down" data-act="guide-rate" data-id="${i}" data-s="down" aria-pressed="${r === -1}" aria-label="Not helpful">${THUMB}</button><span class="gd-thanks" aria-live="polite">${r ? 'Thanks for the feedback.' : ''}</span></div>`;
+const answerRow = (text, i, r) => put('bot', esc(text).replace(/\n/g, '<br>') + thumbs(i, r || 0));
 async function aiAnswer(id, t) {
     const wait = put('bot', '<span class="gd-dots" aria-label="Thinking"><i></i><i></i><i></i></span>');
     try {
-        const reply = await askGuide(t, g);
+        const a = await askGuideFull(t, g);
         wait && wait.remove();
-        alive(id) && put('bot', esc(reply).replace(/\n/g, '<br>'));
+        if (alive(id)) {
+            if (a.blocked) {
+                put('bot', esc(a.reply)); // a fixed refusal: no thumbs, but staff can see what was refused
+                logRefused(t, a);
+            } else {
+                answerRow(a.reply, a.index);
+                whenSaved().then(refreshPrev);
+            }
+        }
     } catch (e) {
         wait && wait.remove();
         alive(id) && put('bot', esc(e.message || 'The guide could not answer right now.') + ' You can still use the plan above.');
     }
-    alive(id) && ask('aiq', 'Ask another question', [['Back to my plan', 'x', 'back']]);
+    alive(id) && ask('aiq', 'Ask another question', g.role ? [['Back to my plan', 'x', 'back']] : [['Start a new chat', 'x', 'reset']]);
+}
+export async function rateIt(b, index, s) {
+    await rateAnswer(Number(index), s === 'up' ? 1 : -1);
+    const wrap = b.closest('.gd-rate');
+    if (wrap) {
+        wrap.querySelectorAll('.gd-th').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        wrap.querySelector('.gd-thanks').textContent = 'Thanks for the feedback.';
+    }
+}
+
+// ---------- previous chats (saved in the student's own account) ----------
+let prev = [];
+const when = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+function drawPrev() {
+    const box = $('#gd-prev');
+    if (!box) {
+        return;
+    }
+    box.hidden = !prev.length;
+    box.innerHTML = prev.length ? `<h3>Previous chats</h3><ul class="gd-prev-list">${prev.map(c => `<li><button type="button" class="gd-prev-open" data-act="guide-chat-open" data-id="${esc(c.id)}"><b>${esc(c.title)}</b><small>${esc(c.role ? c.role + ' · ' : '')}${when(c.updated)} · ${Math.ceil(c.messages.length / 2)} question${c.messages.length > 2 ? 's' : ''}</small></button><button type="button" class="gd-prev-del" data-act="guide-chat-del" data-id="${esc(c.id)}" aria-label="Delete chat: ${esc(c.title)}">Delete</button></li>`).join('')}</ul><p class="desc">Saved to your Fyndr account. Only you can see them.</p>` : '';
+}
+export async function refreshPrev() {
+    const id = g && g.id;
+    try {
+        const list = await (await import('./guide.chats.js')).listChats();
+        if (g && g.id === id) {
+            prev = list;
+            drawPrev();
+        }
+    } catch {
+        // chats are a convenience: when they cannot load, the guide still works
+    }
+}
+export function openPrev(cid) {
+    const c = prev.find(x => x.id === cid);
+    return c && flow(async id => {
+        const box = $('#gd-msgs');
+        box.innerHTML = '';
+        $('#gd-quick').innerHTML = '';
+        g.role = g.a = g.r = g.pl = null;
+        g.savedGuide = c.guide && c.guide.role ? c.guide : null;
+        openChat(c);
+        c.messages.forEach((m, i) => (m.role === 'user' ? put('me', esc(m.content)) : answerRow(m.content, i, m.rate)));
+        await say(id, c.role ? `Here is your earlier chat about <b>${esc(c.role)}</b>. Ask another question to continue it.` : 'Here is your earlier chat. Ask another question to continue it.');
+        ask('aiq', 'Ask another question', [['Start a new chat', 'x', 'reset']]);
+        jump();
+    });
+}
+let sure = null; // the chat whose Delete button was pressed once
+export async function delPrev(b, cid) {
+    if (sure !== cid) {
+        sure = cid;
+        b.textContent = 'Sure? Tap again';
+        setTimeout(() => { sure === cid && (sure = null, b.isConnected && (b.textContent = 'Delete')); }, 4000);
+        return;
+    }
+    sure = null;
+    await (await import('./guide.chats.js')).deleteChat(cid);
+    forgetChat(cid);
+    prev = prev.filter(x => x.id !== cid);
+    drawPrev();
 }
 
 async function job(id, t) {

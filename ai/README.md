@@ -24,11 +24,23 @@ Leave `AI_API_KEY` empty and the server uses Ollama instead (`OLLAMA_URL`, `OLLA
 3. `OLLAMA_MODEL=fyndr node server.js`
 Ollama must be reachable from the Node server, so this only works while that computer is on, or on a server you rent.
 
+## Answer cache (saves AI calls)
+Replies to similar questions are remembered, so the AI is called less. The key is the question with filler words removed and the rest sorted, plus the job, the level and the skills still missing for that job (`server/lib/answer-cache.js`). No name, email or phone is in it, and a question that contains an email or a long number is never cached. A reply is also not cached when live Fyndr listings matched the question, or when it was about the student's own profile skills. A follow-up ("why?") is tied to the reply before it.
+A cache hit costs nothing and does not count toward `ASSISTANT_DAILY`. Students see no difference.
+Settings: `ANSWER_CACHE=off` (turn it off), `ANSWER_CACHE_MINUTES` (360: how long a reply is kept), `ANSWER_CACHE_MAX` (500: how many are kept; the least recently used go first). It lives in memory, so it empties on restart, and on Vercel each warm function instance has its own.
+The daily count (`ASSISTANT_DAILY`, 700) now also applies on Vercel (`api/assistant.js`), counted per warm instance.
+
+## Saved chats and feedback
+- Each "Ask the guide" conversation is saved to `users/{uid}/chats/{chatId}` (up to 30 chats, 40 messages each). Only that student can read it, even staff cannot. The Guide page lists them under **Previous chats** (open or delete).
+- Every AI answer has thumbs up/down. A rating is saved to `aiFeedback/{uid}_{question id}` with the question (emails and long numbers removed), the job and the answer's first 300 characters. Questions the free gate refused are logged there too. Nothing in it is a name or email.
+- Staff: **Dashboard > Insights > Career guide AI** shows the most refused questions and the most downvoted answers (the route is `GET /admin/ai-insights`, staff only).
+- Deploy `firestore.rules` (or `firestore.rules.strict-phone`) after updating: `npm run deploy:rules`.
+
 ## Other settings
 `AI_BASE_URL` (default Groq; any OpenAI-compatible API works), `OLLAMA_TIMEOUT_MS` (60000), `ASSISTANT=off` to turn it off.
 
 ## Check quality
-Use `ai/test-questions.md`. Good answers are short, on-topic, never invent a company or link, and refuse off-topic requests.
+Run `npm test` (the AI is faked there, so it needs no key). Then try the questions in `ai/test-questions.md` against the real AI, and read Dashboard > Insights > Career guide AI for what students rated down. Good answers are short, on-topic, never invent a company or link, and refuse off-topic requests.
 
 ## Remember
 Your privacy page should say that questions asked in the guide are processed by an AI provider (Groq, if you use it).

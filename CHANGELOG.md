@@ -87,3 +87,11 @@ Versions follow [Semantic Versioning](https://semver.org): MAJOR.MINOR.PATCH. MA
 
 ## 1.0.0
 - First version.
+
+## Guide AI, part 1: cheaper and less forgetful
+- Answer cache for similar questions (cache hits do not use the daily allowance); the AI prompt no longer includes the student's name or place.
+- Saved "Ask the guide" chats with a Previous chats list (open / delete), owner-only in firestore.rules.
+- Thumbs up/down on every AI answer; refused questions are logged; staff view on Dashboard > Insights.
+
+## Vercel fix
+- Vercel was deploying the Node server (server.js) as a function and every page failed. Added .vercelignore, "framework": null in vercel.json, Node 22.x, and test/vercel-config.test.js.

@@ -36,7 +36,11 @@ export function createMock() {
         doc: (db, ...seg) => (db && db.path !== undefined && !seg.length) ? { path: db.path + '/auto' + (++auto) } : { path: path(...seg) },
         collection: (db, ...seg) => ({ path: path(...seg), col: true }),
         where: (f, op, v) => ({ f, op, v }),
-        query: (c, ...w) => ({ ...c, w }),
+        orderBy: (f, dir) => ({ ord: f, dir }),
+        limit: n => ({ lim: n }),
+        query: (c, ...w) => ({
+            ...c, w: w.filter(x => x.f !== undefined), ord: w.find(x => x.ord), lim: (w.find(x => x.lim) || {}).lim
+        }),
         getDoc: async r => snap(r.path),
         getDocs: async q => {
             const pre = q.path + '/';
@@ -46,7 +50,10 @@ export function createMock() {
                     out.push(snap(p));
                 }
             }
-            return { docs: out };
+            if (q.ord) {
+                out.sort((a, b) => (a.data()[q.ord.ord] > b.data()[q.ord.ord] ? 1 : -1) * (q.ord.dir === 'desc' ? -1 : 1));
+            }
+            return { docs: q.lim ? out.slice(0, q.lim) : out };
         },
         setDoc: async (r, d, o) => {
             if (!(o && o.merge)) {

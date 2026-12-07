@@ -2,7 +2,8 @@
 // Needs ONE environment variable in Vercel: AI_API_KEY (your Groq key). Optional: AI_MODEL, AI_BASE_URL.
 // The key is read only here, on the server. It never goes in the browser or in GitHub.
 const crypto = require('crypto');
-const { gate } = require('../server/lib/scope');
+const { gate, BLOCKED } = require('../server/lib/scope');
+const { cache, budget, questionKey } = require('../server/lib/answer-cache');
 
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'fyndr-aiml4';
 const AI_KEY = process.env.AI_API_KEY || '';
@@ -80,7 +81,13 @@ module.exports = async (req, res) => {
 
     // off-topic and rule-breaking questions are answered here for free; the AI is not called
     const refusal = gate(message, { hasGuide: !!g, hasHistory: history.length > 0, known: false });
-    if (refusal) return send(res, 200, { reply: refusal, live: [], search: '', blocked: true });
+    if (refusal) return send(res, 200, { reply: refusal, live: [], search: '', blocked: true, why: refusal === BLOCKED ? 'blocked' : 'off', qk: questionKey(message) });
+
+    // a similar question already answered: no AI call and the daily allowance is not spent (best effort: each server instance has its own cache and count)
+    const ck = cache.keyFor({ question: message, history, guide: g });
+    const hit = cache.get(ck);
+    if (hit) return send(res, 200, { reply: hit, live: [], search: '', qk: questionKey(message) });
+    if (!budget.spend()) return send(res, 503, { error: 'The guide is busy right now. Please try again in a little while.' });
 
     const plan = g ? `\nThe person is working toward: ${g.role}${g.level ? ' (current level: ' + g.level + ')' : ''}.${g.have.length ? ' Skills they have: ' + g.have.join(', ') + '.' : ''}${g.missing.length ? ' Skills still missing: ' + g.missing.join(', ') + '.' : ''}${g.qualification ? ' Qualification: ' + g.qualification + '.' : ''}${g.experience ? ' Experience: ' + g.experience + '.' : ''}` : '';
     try {
@@ -93,7 +100,8 @@ module.exports = async (req, res) => {
         const d = await r.json();
         const text = String(d?.choices?.[0]?.message?.content || '').trim().slice(0, 1500);
         if (!text) return send(res, 503, { error: 'The guide is offline right now. Please try again later.' });
-        return send(res, 200, { reply: text, live: [], search: '' });
+        cache.set(ck, text);
+        return send(res, 200, { reply: text, live: [], search: '', qk: questionKey(message) });
     } catch {
         return send(res, 503, { error: 'The guide is offline right now. Please try again later.' });
     }

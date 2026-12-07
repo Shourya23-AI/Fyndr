@@ -165,6 +165,22 @@ service cloud.firestore {
           && request.resource.data.get('epub', '') is string && request.resource.data.get('epub', '').size() <= 500
           && request.resource.data.get('src', '') is string && request.resource.data.get('src', '').size() <= 40;
       }
+
+      // Saved "Ask the guide" chats (users/{uid}/chats/{chatId}). ONLY the student can read, change or delete their own: staff cannot read them.
+      // The rules check the shape and the size (at most 40 messages, a title of 80 characters); the app keeps each message short and keeps at most 30 chats.
+      match /chats/{chatId} {
+        function chatOk(d) {
+          return d.keys().hasOnly(['title', 'role', 'guide', 'messages', 'created', 'updated'])
+            && d.keys().hasAll(['title', 'messages', 'created', 'updated'])
+            && d.title is string && d.title.size() >= 1 && d.title.size() <= 80
+            && d.get('role', '') is string && d.get('role', '').size() <= 80
+            && d.get('guide', {}) is map
+            && d.messages is list && d.messages.size() >= 1 && d.messages.size() <= 40
+            && d.created is number && d.updated is number;
+        }
+        allow read, delete: if signedIn() && userId == me();
+        allow create, update: if signedIn() && userId == me() && chatOk(request.resource.data);
+      }
     }
 
     // ---------- one verified phone number = up to 5 accounts ----------
@@ -289,6 +305,36 @@ service cloud.firestore {
       allow get: if signedIn() && resource.data.userId == me();
       allow get, list: if isStaff();
       // A person's own reports (needed when their account is deleted)
+      allow list: if signedIn() && resource.data.userId == me();
+      allow delete: if isStaff() || (signedIn() && resource.data.userId == me());
+    }
+
+    // ---------- career guide AI feedback: one record per student per question (id = {uid}_{qk}) ----------
+    // A thumbs rating (1 / -1) on an answer, or a question the free gate refused (refused = true, rating 0). It holds the question with emails and
+    // long numbers removed, the job, and the userId (so it is deleted with the account). Staff read it on Dashboard > Insights and see only totals and
+    // questions, never the userId. The student can replace or delete their own record. Like reports, nothing stops someone from sending many different
+    // questions: it is a log for staff to read, never something that changes what the guide does.
+    match /aiFeedback/{fid} {
+      function feedbackOk(d) {
+        return d.keys().hasOnly(['q', 'qk', 'rating', 'refused', 'why', 'role', 'a', 'day', 'at', 'userId'])
+          && d.keys().hasAll(['q', 'qk', 'rating', 'refused', 'day', 'at', 'userId'])
+          && d.q is string && d.q.size() >= 2 && d.q.size() <= 200
+          && d.qk is string && d.qk.matches('[a-z0-9]{6,16}')
+          && d.rating in [-1, 0, 1]
+          && d.refused is bool
+          && (d.refused ? d.rating == 0 : d.rating != 0)
+          && d.get('why', '') in ['', 'off', 'blocked']
+          && d.get('role', '') is string && d.get('role', '').size() <= 80
+          && d.get('a', '') is string && d.get('a', '').size() <= 300
+          && d.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && d.at is number
+          && d.userId == me()
+          && fid == me() + '_' + d.qk;
+      }
+      allow create: if signedIn() && myDoc().role == 'user' && feedbackOk(request.resource.data);
+      allow update: if signedIn() && resource.data.userId == me() && feedbackOk(request.resource.data);
+      allow get, list: if isStaff();
+      allow get: if signedIn() && resource.data.userId == me();
       allow list: if signedIn() && resource.data.userId == me();
       allow delete: if isStaff() || (signedIn() && resource.data.userId == me());
     }

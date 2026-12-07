@@ -46,6 +46,17 @@ function listings(d) {
     const imp = `<div class="panel"><h3>Import jobs and courses</h3><p class="desc">Run <b>node scripts/import-jobs.js</b> on your computer, then choose the file it makes (<b>imports/jobs.json</b>). Listings with trust 50 or more are published; the rest wait below for you; obvious scams are skipped.</p><input type="file" id="impfile" accept="application/json,.json" aria-label="Import file"><p class="desc" id="impout">${esc(S.impResult || '')}</p></div>`;
     return head('Listings', 'Approve or reject what organizations post. Every listing waits here for your approval, with a trust score to help you decide. Anything under 50 needs a person to check it.') + imp + `<div class="chip-row">${chips}</div><div class="panel">${table(['Title', 'Org', 'Type', 'Status', 'Actions'], d.listings.filter(l => f === 'all' || l.status === f).map(lstRow))}</div>`;
 }
+// The career guide AI: what it refused and what students rated down. Counts are students (one record each). Questions have emails and long numbers removed.
+function aiPanel(ai) {
+    if (!ai) {
+        return '<div class="panel"><h3>Career guide AI</h3><p class="desc">Feedback could not be read. Publish the latest firestore.rules (aiFeedback) and reload.</p></div>';
+    }
+    const t = ai.totals;
+    const why = { off: 'Off topic', blocked: 'Rule-breaking' };
+    return `<div class="panel"><h3>Career guide AI</h3><p class="desc">Thumbs: ${t.up} up, ${t.down} down. ${t.refused} refused question${t.refused === 1 ? '' : 's'} logged.</p>
+<h4>Most refused questions</h4>${table(['Question', 'Students', 'Why'], ai.refused.map(r => `<tr><td>${esc(r.q)}</td><td>${r.refused}</td><td>${esc(why[r.why] || '')}</td></tr>`))}
+<h4>Most downvoted answers</h4>${table(['Question', 'Down', 'Up', 'Job', 'Answer given'], ai.down.map(r => `<tr><td>${esc(r.q)}</td><td>${r.down}</td><td>${r.up}</td><td>${esc(r.role)}</td><td><span class="desc">${esc(r.a)}</span></td></tr>`))}</div>`;
+}
 function insights(d, x) {
     const a30 = aggregate(x.analytics, x.listings, x.applicationDates.filter(c => String(c) >= new Date(Date.now() - 30 * 864e5).toISOString()).length, 30);
     const a7 = aggregate(x.analytics, x.listings, x.applicationDates.filter(c => String(c) >= new Date(Date.now() - 7 * 864e5).toISOString()).length, 7);
@@ -56,6 +67,7 @@ function insights(d, x) {
 <div class="panel"><h3>Where people drop off</h3>${table(['Step', 'Count', 'Of the step before'], [drop(t.views, 0, 'Viewed a listing'), drop(t.applyClicks, t.views, 'Clicked Apply'), drop(a30.applications, t.applyClicks, 'Applied on Fyndr (Fyndr jobs only)')])}</div>
 <div class="panel"><h3>Searches that found nothing</h3>${table(['Search words', 'Times'], a30.topEmpty.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`))}</div>
 <div class="panel"><h3>Skills: demand and supply</h3><p class="desc">Views are how often listings mentioning the skill were opened. Listings is how many open listings mention it.</p>${table(['Skill', 'Views', 'Listings', 'Read'], [...a30.shortage.map(s => `<tr><td>${esc(s.skill)}</td><td>${s.views}</td><td>${s.listings}</td><td><span class="tag tag-warn">Needs more listings</span></td></tr>`), ...a30.surplus.map(s => `<tr><td>${esc(s.skill)}</td><td>${s.views}</td><td>${s.listings}</td><td><span class="tag">Plenty of listings</span></td></tr>`)])}</div>
+${aiPanel(x.ai)}
 <div class="panel"><h3>Weekly report</h3><p class="desc">Written from the totals above only. Copy it into an email to yourself.</p><div class="ins-report" id="weekrep">${esc(weeklyReport(a7))}</div><button class="button button-small" style="margin-top:12px" data-act="copyrep">Copy</button></div>`;
 }
 // Reports from candidates and organizations ("Report this listing"). One row per listing, the most worrying first. A report never hides a listing by itself:
@@ -122,7 +134,7 @@ export async function adminDashboard(a) {
 async function drawAdmin(a) {
     const d = await api('/admin/data');
     S.atab = S.atab || 'overview';
-    const extra = S.atab === 'insights' ? await api('/admin/insights') : null;
+    const extra = S.atab === 'insights' ? { ...(await api('/admin/insights')), ai: await api('/admin/ai-insights').catch(() => null) } : null;
     const badge = { listings: d.stats.pendingListings, verify: d.stats.pendingVerifications, reports: groupReports(d.reports || []).length };
     const tabs = TABS.filter(t => t[0] !== 'team' || isAdmin());
     if (!tabs.some(t => t[0] === S.atab)) {
