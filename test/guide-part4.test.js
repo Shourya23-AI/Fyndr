@@ -33,3 +33,12 @@ const assert = require('assert');
     await assert.rejects(readStream(body('{"t":"a"}\n'), () => {}));
     console.log('guide part 4: ok');
 })().catch(e => { console.error(e); process.exit(1); });
+
+// an NVIDIA key is sent to NVIDIA with thinking off; other keys are unchanged
+{
+    const assert = require('assert');
+    const { provider } = require('../server/lib/reply-extras');
+    const n = provider('nvapi-test', 'https://x/v1', 'm');
+    assert(n.url.startsWith('https://integrate.api.nvidia.com/') && n.extra.chat_template_kwargs.enable_thinking === false);
+    assert.deepStrictEqual(provider('gsk_test', 'https://x/v1', 'm').extra, { model: 'm' });
+}

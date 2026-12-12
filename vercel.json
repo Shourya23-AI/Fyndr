@@ -1,5 +1,6 @@
 {
   "framework": null,
+  "functions": { "api/assistant.js": { "maxDuration": 60 } },
   "outputDirectory": "public",
   "buildCommand": "node scripts/stamp-build.js",
   "installCommand": "",

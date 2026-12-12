@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { db } = require('../db/store');
 const expiryRule = require('./expiry');
-const { extras } = require('./reply-extras');
+const { extras, provider } = require('./reply-extras');
 const { gate, BLOCKED } = require('./scope');
 const { cache, budget, questionKey } = require('./answer-cache');
 
@@ -127,10 +127,10 @@ async function ask(question, history, me, guideIn, lang) {
     try {
         const hosted = pool.count() > 0;
         const r = hosted
-            ? await withKeys(pool, key => fetch(AI_BASE + '/chat/completions', {
+            ? await withKeys(pool, key => { const p = provider(key, AI_BASE, AI_MODEL); return fetch(p.url, {
                 method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, signal: ctl.signal,
-                body: JSON.stringify({ model: AI_MODEL, messages, temperature: 0.3, max_tokens: 400 })
-            }))
+                body: JSON.stringify({ ...p.extra, messages, temperature: 0.3, max_tokens: 400 })
+            }); })
             : await fetch(OLLAMA_URL + '/api/chat', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
                 body: JSON.stringify({ model: OLLAMA_MODEL, stream: false, messages, options: { temperature: 0.3, num_predict: 400, num_ctx: 4096 } })

@@ -28,4 +28,9 @@ async function* deltas(body) {
     }
     throw new Error('stream cut off');
 }
-module.exports = { extras, deltas, LANG };
+// An NVIDIA key (nvapi-...) goes to NVIDIA with Nemotron Ultra. Any other key keeps the configured provider.
+// Thinking is off: with it on, a 400-token answer can be used up by reasoning and come back empty.
+const provider = (key, base, model) => (String(key).startsWith('nvapi-')
+    ? { url: 'https://integrate.api.nvidia.com/v1/chat/completions', timeout: 55000, extra: { model: process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b', chat_template_kwargs: { enable_thinking: false } } }
+    : { url: base + '/chat/completions', timeout: 25000, extra: { model } });
+module.exports = { extras, deltas, provider, LANG };
