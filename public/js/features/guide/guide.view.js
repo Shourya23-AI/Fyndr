@@ -3,7 +3,7 @@ import { $, esc, safeUrl } from '../../core/dom.js';
 import { api } from '../../core/api.js';
 import { QUAL, EXP } from '../profile/constants.js';
 import { ROLES, AREAS, EXAMPLES, roleById, rolesIn } from './roles.js';
-import { understand, assess, learnOrder, parseSkills, matchQual, matchExperience } from './guide.engine.js';
+import { understand, assess, learnOrder, parseSkills, matchQual, matchExperience, typedKind } from './guide.engine.js';
 import { readGuide, saveGuide, clearGuide } from './guide.state.js';
 import { loadCatalog } from '../catalog/catalog.js';
 import { tierText } from '../catalog/group.js';
@@ -241,7 +241,16 @@ async function step(id, t, s) {
         saveGuide({ answers: { qualification: g.p.qualification, field: g.p.field, experience: g.p.experience, skills: g.p.skills } });
         return result(id);
     }
-    // after the result: whatever is typed is more skills
+    // after the result: skills are the default, but a greeting or a clear question must not be saved as a skill
+    const kind = typedKind(t);
+    if (kind === 'hello') {
+        await say(id, 'Hi! Type skills you have (for example SQL, Excel), or tap "Ask the guide a question" and ask me about this path.');
+        return ask('more', 'Skills you have, e.g. SQL, Excel', moreChips());
+    }
+    if (kind === 'question') {
+        g.step = 'aiq'; // same as tapping "Ask the guide a question": the AI answers (a refused question is answered for free)
+        return aiAnswer(id, t);
+    }
     const add = parseSkills(t).filter(x => !(g.p.skills || []).some(y => y.toLowerCase() === x.toLowerCase()));
     if (!add.length) {
         await say(id, 'I did not find new skills in that. Type them separated by commas (for example SQL, Excel), or pick an option.');

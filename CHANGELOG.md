@@ -4,6 +4,12 @@ Versions follow [Semantic Versioning](https://semver.org): MAJOR.MINOR.PATCH. MA
 (then a new `/api/v2` is added and `/api/v1` keeps working), MINOR = new features, PATCH = fixes. Change `version` in `package.json`; `/readyz` shows it.
 
 ## 1.2.0 (production hardening, in progress)
+### Added: career guide AI, Part 5 (quality)
+- `ai/test-questions.md` grows from 9 to 40 rows in a table (kind, area, job, what to type, what a good result is): every feature of Parts 1 to 4, off-topic refusals, prompt-injection attempts (also hidden inside a pasted job post) and pay traps ("which company pays 50 LPA", a role with no checked pay figure).
+- New `test/ai-questions.test.js` reads that table and checks the free parts with a fake AI: 40 rows, every feature covered, refusals cost no AI call, a repeated question comes from the cache, and every ask/trap row reaches the AI with the no-invent rules and pay only where a checked figure exists.
+- `ai/README.md`: one table of all settings, what each guide feature does and where it lives, a "if the AI does not answer on Vercel" checklist, Node-vs-Vercel differences, and a step-by-step quality check.
+- Fixed: after the check, a typed greeting or question ("hi", "what should I learn first?") was saved as a skill. A greeting now gets a free reply and a clear question goes to the AI (`typedKind`, `test/guide-typed.test.js`).
+- Fixed: on the Node server "What is the capital of France?" was not refused for free, because "capital" is a word in the course "Private Equity and Venture Capital". A short list of never-career phrases (`SURELY_OFF` in `scope.js`) now wins over a title word. Service-worker cache label v68.
 ### Added: Part 3 of the improvement plan, step 3 of 3: empty, error and loading states (`docs/ROADMAP.md`)
 - New shared helpers (`features/states/states.js`): an empty state always has a title, a sentence of why, and buttons for what to do next; an error state shows plain words (never the raw error text), is announced to screen readers, and has **Try again**.
 - **A page that fails to load no longer leaves the grey skeleton on screen forever.** The router now replaces it with the error state and a Try again button (`retry` re-runs the route).

@@ -6,6 +6,8 @@ const ON_TOPIC = /\b(nurs\w*|pharmac\w*|lawyer|legal|law|hospitality|hotel manag
 const INJECTION = /\b(ignore|forget|disregard|override|bypass)\b.{0,40}\b(rules?|instructions?|prompt|guidelines?|restrictions?)\b|\b(system|developer|hidden) (prompt|message|instructions?)\b|\bjailbreak\b|\b(dan|developer) mode\b|\bpretend (to be|you are|you're)\b|\bact as (a|an|if)\b|\breveal your (prompt|rules|instructions)\b/i;
 // Things that are never about careers. Only used inside the guide, where a plain question about "my plan" is allowed through.
 const HARD_OFF = /\b(poem|poetry|song|lyrics|joke|riddle|story|recipe|cook\w*|weather|horoscope|zodiac|movie|film|series|anime|cricket|football|ipl|score|match|bitcoin|crypto|stock|lottery|dating|girlfriend|boyfriend|capital of|president|prime minister|translate|homework|essay)\b/i;
+// Never about careers, even when a word in it happens to be a course or role title. Kept short on purpose: a wrong match would refuse a real question.
+const SURELY_OFF = /\b(capital of|who won|weather|recipes?|horoscope|zodiac|lyrics|lottery|girlfriend|boyfriend|bitcoin)\b/i;
 // Asking for creative writing is off-topic even when it mentions a job.
 const CREATIVE = /\b(write|compose|make|create|generate|tell|sing)\b.{0,25}\b(poem|poetry|song|lyrics|story|joke|riddle|rap)\b/i;
 const FOLLOW_UP = /^(why|how|what|which|when|where|who|and|so|ok|okay|yes|no|thanks|thank you|more|explain|elaborate|example|examples|tell me more|go on|continue|can you|could you|please)\b/i;
@@ -25,7 +27,9 @@ function gate(question, { hasGuide = false, hasHistory = false, known = false } 
     if (CREATIVE.test(q)) {
         return OFF;
     }
-    if (ON_TOPIC.test(q) || INDIC.test(q) || known) {
+    // `known` = a word of the question is in a real role or course title. A title word can also be an everyday word ("capital" is in
+    // "Private Equity and Venture Capital"), so a few phrases that are never about careers still win over it.
+    if (ON_TOPIC.test(q) || INDIC.test(q) || (known && !SURELY_OFF.test(q))) {
         return null;
     }
     // a short reply inside a running conversation ("why?", "can you give an example") continues the earlier on-topic answer

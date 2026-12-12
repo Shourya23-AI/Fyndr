@@ -196,6 +196,22 @@ export function parseSkills(text) {
     return out;
 }
 
+// After the check the box used to treat every typed line as skills, so "hi" or "what should I learn first?" was saved as a skill.
+// -> 'hello' (a greeting: answered for free), 'question' (goes to the guide's AI) or 'skills' (the default: "SQL, Excel").
+const HELLO = /^(hi+|hello+|hey+|hii+|hola|namaste|namaskara|good (morning|afternoon|evening)|thanks?( you)?|thank u|ok(ay)?|cool|great)\W*$/i;
+const ASKING = /^(what|how|why|which|when|where|who|can|could|should|would|will|do|does|did|is|are|am|tell|explain|give|show|help|suggest|recommend|write|compare|list)\b/i;
+export function typedKind(text) {
+    const t = String(text || '').trim();
+    const words = t.split(/\s+/).filter(Boolean).length;
+    if (HELLO.test(t)) {
+        return 'hello';
+    }
+    if (/\?\s*$/.test(t) || (/[ऀ-෿]/.test(t) && words >= 2) || (ASKING.test(t) && words >= 3 && !/[,;]/.test(t))) {
+        return 'question';
+    }
+    return 'skills';
+}
+
 export function matchQual(text) {
     const t = String(text || '').toLowerCase();
     if (/ph\.?d|doctorate/.test(t)) {
