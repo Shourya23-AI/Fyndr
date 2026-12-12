@@ -14,6 +14,14 @@ Only the question, the job, the skill list, qualification and experience are sen
 
 Free plans have limits that apply to the whole site, not per student, and they can change. The server stops at `ASSISTANT_DAILY` (default 700) requests a day, and 10 per student per 10 minutes (`ASSISTANT_LIMIT`), and shows a polite "busy" message. Check your limits at console.groq.com.
 
+## Practice tools (no AI, no cost)
+These live in the guide chat and run **in the browser from fixed rules and question banks**. They never call the AI and never send what the student types anywhere (a resume holds a name, email and phone), so they use none of the daily allowance.
+- **Check my resume** (`guide.resume.js`): paste text or choose a .txt file, pick the job. Shows core and nice keywords that are missing (from `roles.js`), section order, weak bullets, 3 rewrites that keep the student's own words and leave [brackets] for real details, and a 3-line profile summary from the Fyndr profile. A PDF upload is not supported: reading PDFs reliably needs a library (pdf.js) that this project does not have, so the screen says to copy and paste the text.
+- **Write a cover letter** (`guide.cover.js`): under 200 words, from the profile plus a job (and optional pasted listing). A listing skill is claimed only if the profile has it; missing facts are [placeholders].
+- **Mock interview** (`guide.interview.js`, questions in `interview.bank.js`): 5 questions per job (intro, up to 2 on the job's skills, an area scenario, general). Each answer gets a keyword-and-structure score out of 5 with what was good and what to add, then a summary. It is practice, not a real interviewer's opinion.
+- **Aptitude practice** (`guide.aptitude.js`, `aptitude.bank.js`): 24 questions (numbers, logic, verbal), 5 per round, with the answer and an explanation.
+To add questions, edit the two `*.bank.js` files (no logic in them). `node test/guide-tools.test.js` re-checks the numeric answers.
+
 ## Many API keys (use the next key when one runs out)
 Put as many keys as you like in `api-keys/keys.txt` (one per line, see `api-keys/README.md`). The guide uses the first key until Groq answers 429 (out of quota), then moves to the next; a key comes back into use when its wait is over. If all keys are used up, students see the polite "busy" message.
 - Local or your own server: `api-keys/keys.txt` (read again when you save it).

@@ -4,6 +4,21 @@
 // The key itself is always recognised too. Add a row to teach Fyndr a new skill; the tests check for clashes.
 // Aliases are matched as whole words/phrases (so "java" never matches "javascript"), after lower-casing.
 export const SKILLS = [
+    ['patient care', 'Patient care', 'health', []],
+    ['first aid', 'First aid', 'health', []],
+    ['pharmacology', 'Pharmacology', 'health', []],
+    ['lab testing', 'Lab testing', 'health', []],
+    ['medical records', 'Medical records', 'health', []],
+    ['legal research', 'Legal research', 'law', []],
+    ['legal drafting', 'Legal drafting', 'law', []],
+    ['hospitality', 'Hospitality service', 'hospitality', []],
+    ['food safety', 'Food safety', 'hospitality', []],
+    ['architectural design', 'Architectural design', 'engineering', []],
+    ['unity', 'Unity', 'tech', []],
+    ['game design', 'Game design', 'design', []],
+    ['quantitative aptitude', 'Quantitative aptitude', 'govt', ['aptitude']],
+    ['reasoning', 'Reasoning', 'govt', ['logical reasoning']],
+    ['general awareness', 'General awareness', 'govt', ['general knowledge', 'current affairs']],
     // programming languages
     ['javascript', 'JavaScript', 'tech', ['js', 'ecmascript', 'es6']],
     ['typescript', 'TypeScript', 'tech', ['ts']],

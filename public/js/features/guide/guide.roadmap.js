@@ -43,7 +43,7 @@ export function buildRoadmap(a, plan, now = Date.now()) {
         phases: [
             { id: 'foundations', title: 'Foundations', weeks: first.length * WEEKS_PER_STEP, items: first, ideas: [] },
             { id: 'tools', title: 'Tools', weeks: next.length * WEEKS_PER_STEP, items: next, ideas: [] },
-            { id: 'projects', title: 'Projects', weeks: PROJECT_WEEKS, items: [], ideas: ideasFor(a.role.domain), uses: steps.slice(0, 3).map(s => s.label) }
+            { id: 'projects', title: 'Projects', weeks: PROJECT_WEEKS, items: [], ideas: a.role.projects || ideasFor(a.role.domain), uses: steps.slice(0, 3).map(s => s.label) }
         ],
         more: plan.more || 0
     };

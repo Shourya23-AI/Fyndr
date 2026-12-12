@@ -47,9 +47,9 @@ function createCache({ ttlMs = TTL_MIN * 60e3, max = MAX_ENTRIES, now = Date.now
     const map = new Map(); // key -> { reply, exp }
     const s = { hits: 0, misses: 0, stored: 0, skipped: 0 };
     // -> a key, or '' when this question must not be cached
-    function keyFor({ question, history = [], guide = null, me = null }) {
+    function keyFor({ question, history = [], guide = null, me = null, lang = '' }) {
         const w = normalise(question);
-        if (disabled || !w.length || w.length > 40 || hasContact(question)) {
+        if (/[\u0900-\u0DFF]/.test(question) || disabled || !w.length || w.length > 40 || hasContact(question)) {
             return '';
         }
         if (!guide && me && Array.isArray(me.skills) && me.skills.length) {
@@ -58,7 +58,7 @@ function createCache({ ttlMs = TTL_MIN * 60e3, max = MAX_ENTRIES, now = Date.now
         // a follow-up ("why?") only means something after the reply it follows, so that reply is part of the key (as a hash: never stored)
         const before = history.length ? sha(history.slice(-2).map(m => m.role + ':' + m.content).join('\n')) : '';
         const gaps = guide ? [...guide.missing].map(x => x.toLowerCase()).sort().join(',') : '';
-        return sha([w.join(' '), guide ? guide.role.toLowerCase() : '', guide ? guide.level.toLowerCase() : '', gaps, before].join('|'));
+        return sha([w.join(' '), guide ? guide.role.toLowerCase() : '', guide ? guide.level.toLowerCase() : '', gaps, before, guide ? (guide.done || []).join(',') + '>' + (guide.next || '') : '', lang === 'hi' || lang === 'kn' ? lang : ''].join('|'));
     }
     function get(key) {
         if (!key) {

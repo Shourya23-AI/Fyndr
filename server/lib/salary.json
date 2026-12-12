@@ -1,0 +1,40 @@
+{
+ "source": "AmbitionBox 0-1 year figures as reported by Masai School, read 1 Dec 2026",
+ "pay": {
+  "Software Developer": [
+   5.2,
+   5.7,
+   "Associate Software Engineer"
+  ],
+  "Data Analyst": [
+   4.7,
+   5.2,
+   "Associate Data Analyst"
+  ],
+  "Business Analyst": [
+   3.8,
+   4.2,
+   "Junior Business Analyst"
+  ],
+  "Digital Marketer": [
+   2.5,
+   2.8,
+   "Digital Marketing Executive"
+  ],
+  "SEO Specialist": [
+   2,
+   2.2,
+   "SEO Executive"
+  ],
+  "Customer Support Executive": [
+   2.5,
+   2.8,
+   "Customer Support Executive"
+  ],
+  "Sales / Business Development Executive": [
+   2.7,
+   3,
+   "Sales Executive"
+  ]
+ }
+}

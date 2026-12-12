@@ -19,7 +19,7 @@ const keys = new Set(SKILLS.map(s => s[0]));
 ok(keys.size === SKILLS.length, 'skill keys are unique');
 ok(IMPLIES.every(([a, b, w]) => keys.has(a) && keys.has(b) && w > 0 && w <= 1), 'every IMPLIES row names real skills');
 ok(FAMILIES.flat().every(k => keys.has(k)), 'every FAMILIES entry names a real skill');
-ok(SKILLS.every(([k, label, cat]) => label && ['tech', 'data', 'design', 'marketing', 'writing', 'business', 'finance', 'engineering', 'education', 'soft'].includes(cat)), 'every skill has a label and a known category');
+ok(SKILLS.every(([k, label, cat]) => label && ['tech', 'data', 'design', 'marketing', 'writing', 'business', 'finance', 'engineering', 'education', 'soft', 'health', 'law', 'hospitality', 'govt'].includes(cat)), 'every skill has a label and a known category');
 
 // ---- finding skills in text: whole words only
 eq(E.extractSkills('Strong JavaScript and TypeScript'), ['javascript', 'typescript'], 'javascript is not java');

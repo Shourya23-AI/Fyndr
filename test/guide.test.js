@@ -43,7 +43,7 @@ const C = await import('../public/js/features/guide/guide.courses.js');
 const rows = JSON.parse(fs.readFileSync(new URL('../public/catalog/catalog-courses.json', import.meta.url))).rows;
 const index = C.indexCourses(groupCourses(rows).list);
 ok(index.length > 1000, 'courses indexed');
-for (const r of R.ROLES) { for (const x of [...r.must, ...r.nice]) { const keys = R.itemKeys(x); ok(C.pickCourses(index, { keys, key: keys[0] }).length > 0, r.id + ': a catalog course for ' + keys[0]); } }
+for (const r of R.ROLES.filter(x => !x.external)) { for (const x of [...r.must, ...r.nice]) { const keys = R.itemKeys(x); ok(C.pickCourses(index, { keys, key: keys[0] }).length > 0, r.id + ': a catalog course for ' + keys[0]); } }
 const plan = C.buildPlan(index, E.assess(da, { skills: ['Excel'] }));
 ok(plan.steps.length === C.MAX_STEPS && plan.steps.every(s => s.courses.length) && plan.more >= 0, 'plan has steps with courses');
 ok(plan.steps[0].item.tier === 'must' && new Set(plan.steps.flatMap(s => s.courses.map(c => c.id))).size === plan.steps.flatMap(s => s.courses).length, 'core first, no course repeated');
@@ -54,7 +54,7 @@ const M = await import('../public/js/features/guide/guide.roadmap.js');
 ok(Object.keys(K.BOOKS).every(k => LABEL.has(k)), 'every book row is for a real skill key');
 ok(Object.values(K.BOOKS).every(l => l.length && l.every(b => b[0] && b[1] && (!b[2] || /^https:\/\//.test(b[2])))), 'every book has a title, author and a safe free link if any');
 const gaps = new Set();
-for (const r of R.ROLES) { for (const x of [...r.must, ...r.nice]) { const keys = R.itemKeys(x); K.pickBooks({ keys, key: keys[0] }).length || gaps.add(keys[0]); } }
+for (const r of R.ROLES.filter(x => !x.external)) { for (const x of [...r.must, ...r.nice]) { const keys = R.itemKeys(x); K.pickBooks({ keys, key: keys[0] }).length || gaps.add(keys[0]); } }
 ok(gaps.size < 25, 'most skills have a book pick (' + gaps.size + ' without)');
 ok(K.pickBooks({ key: 'zzz', keys: ['zzz', 'python'] })[0].t === 'Automate the Boring Stuff with Python' && K.pickBooks({ key: 'zzz', keys: ['zzz'] }).length === 0, 'book fallback order');
 const bl = K.bookLinks({ t: 'Clean Code', a: 'Robert C. Martin' });

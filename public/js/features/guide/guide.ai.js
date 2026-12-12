@@ -22,13 +22,34 @@ const persist = () => {
 export const whenSaved = () => saving;
 
 // -> { reply, blocked, why, qk, index } (index = where the answer sits in the saved chat, used by the thumbs)
-export async function askGuideFull(question, g) {
-    const guide = guideOf(g);
-    const r = await fetch(API_BASE + '/api/assistant', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await fb.token() },
-        body: JSON.stringify({ message: question, history: history.slice(-6), guide })
+export async function askGuideFull(question, g, onText) {
+    let guide = guideOf(g);
+    if (guide) { // add what the student has ticked off on the roadmap
+        try {
+            const m = await import('./guide.progress.js');
+            const p = m.forAI(await m.loadProgress(guide.role));
+            if (p) {
+                const done = p.done.map(x => x.toLowerCase());
+                guide = { ...guide, ...p, missing: (guide.missing || []).filter(x => !done.includes(x.toLowerCase())) };
+            }
+        } catch { } // progress is a bonus: never block the question
+    }
+    const { getLang } = await import('./guide.i18n.js');
+    const token = await fb.token();
+    const call = stream => fetch(API_BASE + '/api/assistant', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ message: question, history: history.slice(-6), guide, lang: getLang(), stream })
     });
-    const d = await r.json().catch(() => ({}));
+    let r = await call(!!onText);
+    let d;
+    if (r.ok && r.headers && /ndjson/.test(r.headers.get('content-type') || '')) {
+        try {
+            d = await (await import('./guide.stream.js')).readStream(r.body, onText);
+        } catch {
+            r = await call(false); // streaming failed: ask for the whole answer
+        }
+    }
+    d = d || await r.json().catch(() => ({}));
     if (!r.ok) {
         throw new Error(d.error || 'The guide could not answer right now.');
     }
@@ -42,7 +63,7 @@ export async function askGuideFull(question, g) {
     }
     chat.messages.push({ role: 'user', content: question }, { role: 'assistant', content: d.reply, ...(d.qk ? { qk: d.qk } : {}) });
     persist();
-    return { reply: d.reply, qk: d.qk, index: chat.messages.length - 1, role: guide && guide.role };
+    return { reply: d.reply, live: d.live, qk: d.qk, index: chat.messages.length - 1, role: guide && guide.role };
 }
 export const askGuide = async (question, g) => (await askGuideFull(question, g)).reply;
 

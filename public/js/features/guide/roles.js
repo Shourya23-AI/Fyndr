@@ -134,7 +134,7 @@ export const ROLES = [
     },
     {
         id: 'video-editor', title: 'Video Editor', domain: 'design', minQual: 1,
-        aka: ['video editing', 'video producer', 'motion graphics designer', 'motion designer', 'youtube editor', 'film editor', 'reels editor', 'animator', '3d artist'],
+        aka: ['video editing', 'video producer', 'motion graphics designer', 'motion designer', 'youtube editor', 'film editor', 'reels editor', '3d artist'],
         summary: 'You cut raw footage into finished videos with sound, titles, effects and a clear story.',
         qualNote: 'A showreel of your edits matters more than any degree.',
         must: ['video editing', any('Motion or animation skills', 'animation', '3d')], nice: ['photoshop', 'photography', 'graphic design']
@@ -290,13 +290,53 @@ export const ROLES = [
         summary: 'You help people learn: you plan lessons, explain ideas clearly and track how students are doing.',
         qualNote: 'School teaching also needs a B.Ed and often TET or CTET; college teaching needs a Master\u2019s plus NET or a PhD.',
         must: ['teaching', 'powerpoint', 'ms office'], nice: ['editing', 'content writing', 'video editing']
-    }
+    },
+    { id: 'nurse', title: 'Staff Nurse', domain: 'health', minQual: 2, external: true,
+        aka: ['nurse', 'nursing', 'gnm'], summary: 'You care for patients, give medicines as prescribed and keep records.', qualNote: 'GNM or B.Sc Nursing, plus state nursing council registration.',
+        must: ['patient care', 'first aid', 'communication'], nice: ['medical records', 'teamwork'], projects: ['Write a care plan for a sample case and a one-page shift handover sheet.'] },
+    { id: 'pharmacist', title: 'Pharmacist', domain: 'health', minQual: 2, external: true,
+        aka: ['pharmacy', 'd pharm', 'b pharm'], summary: 'You dispense medicines, check prescriptions and guide patients on safe use.', qualNote: 'D.Pharm or B.Pharm, plus State Pharmacy Council registration.',
+        must: ['pharmacology', 'communication'], nice: ['medical records', 'ms office'], projects: ['Make a patient-friendly leaflet on safe use of one common medicine class.'] },
+    { id: 'lab-technician', title: 'Medical Lab Technician', domain: 'health', minQual: 2, external: true,
+        aka: ['lab technician', 'mlt', 'dmlt', 'healthcare'], summary: 'You collect samples, run tests and report results accurately.', qualNote: 'DMLT or B.Sc Medical Lab Technology.',
+        must: ['lab testing', 'medical records'], nice: ['ms office', 'teamwork'], projects: ['Write a step-by-step quality checklist for one routine test.'] },
+    { id: 'legal-associate', title: 'Legal Associate', domain: 'law', minQual: 3, external: true,
+        aka: ['lawyer', 'advocate', 'law', 'llb', 'paralegal'], summary: 'You research the law, draft documents and support cases or company compliance.', qualNote: 'LLB; Bar Council enrolment is needed to practise in court.',
+        must: ['legal research', 'legal drafting', 'english'], nice: ['communication', 'ms office'], projects: ['Draft a sample rent agreement and a two-page case note.'] },
+    { id: 'hotel-management', title: 'Hotel Management Executive', domain: 'hospitality', minQual: 2, external: true,
+        aka: ['hotel management', 'hospitality', 'chef', 'front office'], summary: 'You run guest services in hotels and restaurants: front office, food service or housekeeping.', qualNote: 'A hotel management diploma or degree is usual.',
+        must: ['hospitality', 'communication', 'food safety'], nice: ['english', 'teamwork'], projects: ['Plan a small event: guest flow, menu, costs and a hygiene checklist.'] },
+    { id: 'architect', title: 'Architect', domain: 'engineering', minQual: 3, external: true,
+        aka: ['architecture', 'b arch', 'architectural designer'], summary: 'You design buildings and spaces and turn ideas into drawings.', qualNote: 'B.Arch, plus Council of Architecture registration to use the title.',
+        must: ['architectural design', 'cad'], nice: ['3d', 'communication'], projects: ['Design a small house: site plan, floor plans, a 3D view and your reasons.'] },
+    { id: 'game-developer', title: 'Game Developer', domain: 'tech', minQual: 2, external: true,
+        aka: ['game dev', 'unity developer', 'game programmer'], summary: 'You program how games play, look and respond.', qualNote: 'A degree or diploma helps; playable projects matter most.',
+        must: ['unity', 'cpp', 'game design', 'git'], nice: ['csharp', '3d'], projects: ['Publish one small complete game with a menu, levels and a README.'] },
+    { id: 'animator', title: 'Animator', domain: 'design', minQual: 1, external: true,
+        aka: ['animation', '3d artist', '2d animator', 'vfx'], summary: 'You bring characters and graphics to life for films, ads and games.', qualNote: 'No fixed degree; a showreel matters most.',
+        must: ['animation', '3d'], nice: ['video editing', 'illustrator', 'photoshop'], projects: ['Make a 30-second showreel with a walk cycle and one short scene.'] },
+    { id: 'ssc-exams', title: 'SSC Exam Preparation', domain: 'govt', minQual: 1, external: true,
+        aka: ['ssc', 'ssc cgl', 'ssc chsl', 'government job'], summary: 'You prepare for Staff Selection Commission exams for central government posts.', qualNote: '12th pass for some exams, a degree for others (such as CGL). Check the official notice.',
+        must: ['quantitative aptitude', 'reasoning', 'english', 'general awareness'], nice: ['time management'], projects: ['Keep a mock-test log and revise your weakest topic every week.'] },
+    { id: 'bank-exams', title: 'Banking Exam Preparation', domain: 'govt', minQual: 3, external: true,
+        aka: ['ibps', 'sbi po', 'bank exam', 'bank po', 'bank clerk'], summary: 'You prepare for public sector bank officer and clerk exams.', qualNote: 'Usually a degree; check age and eligibility in the official notice.',
+        must: ['quantitative aptitude', 'reasoning', 'english', 'banking'], nice: ['general awareness'], projects: ['Take a weekly sectional mock and track speed and accuracy.'] },
+    { id: 'upsc', title: 'UPSC Civil Services Preparation', domain: 'govt', minQual: 3, external: true,
+        aka: ['upsc', 'ias', 'ips', 'civil services'], summary: 'You prepare for the civil services exam: prelims, mains and interview.', qualNote: 'A degree; check age and attempt limits in the official notice.',
+        must: ['general awareness', 'english', 'time management'], nice: ['reasoning', 'communication'], projects: ['Write two answers a day and compare them with the syllabus.'] },
+    { id: 'state-exams', title: 'State Government Exam Preparation', domain: 'govt', minQual: 1, external: true,
+        aka: ['kpsc', 'state psc', 'state exam', 'fda', 'sda'], summary: 'You prepare for your state’s public service and department exams.', qualNote: 'Depends on the post. Check your state commission’s official notice.',
+        must: ['general awareness', 'reasoning', 'quantitative aptitude'], nice: ['english'], projects: ['Build short notes on your state and solve past papers.'] },
+    { id: 'logistics-executive', title: 'Logistics Executive', domain: 'business', minQual: 3, external: true,
+        aka: ['supply chain', 'logistics', 'warehouse executive'], summary: 'You keep goods, stock and deliveries moving on time.', qualNote: 'Usually a Bachelor’s degree; a diploma can work.',
+        must: ['operations', 'excel', 'communication'], nice: ['sap'], projects: ['Map a local shop’s stock flow and propose reorder levels in a spreadsheet.'] },
+
 ];
 
 // The areas shown when someone is not sure: [domain key, label].
 export const AREAS = [
     ['tech', 'Software & IT'], ['data', 'Data & AI'], ['design', 'Design & media'], ['marketing', 'Marketing'], ['writing', 'Writing'],
-    ['business', 'Business & sales'], ['finance', 'Finance'], ['engineering', 'Core engineering'], ['education', 'Teaching']
+    ['business', 'Business & sales'], ['finance', 'Finance'], ['engineering', 'Core engineering'], ['education', 'Teaching'], ['health', 'Healthcare'], ['law', 'Law'], ['hospitality', 'Hospitality'], ['govt', 'Government exams']
 ];
 
 // Dream jobs shown as one-tap examples.

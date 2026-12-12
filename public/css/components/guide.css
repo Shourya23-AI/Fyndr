@@ -74,3 +74,37 @@ button.gd-link{cursor:pointer;font-family:inherit}
 .gd-prev-open:hover{border-color:var(--green)}.gd-prev-open b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}.gd-prev-open small{color:var(--muted);font-size:12px}
 .gd-prev-del{flex:none;padding:0 12px;border:1px solid var(--line);border-radius:14px;background:var(--white);color:var(--bad-fg);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}.gd-prev-del:hover{border-color:var(--bad-fg)}
 @media (max-width:520px){.gd-prev-list li{flex-direction:column}.gd-prev-del{padding:8px 12px}}
+
+/* Practice tools in the chat: resume check, cover letter, mock interview, aptitude */
+.gd-tool h3{margin:0 0 6px;font-size:18px}
+.gd-tool .button{margin-top:12px}.gd-tool .button-small{margin-top:8px}
+.gd-lab{display:block;margin-top:12px;font-size:13px;font-weight:600}
+.gd-lab select,.gd-lab input:not([type=file]){display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--white);color:inherit;font:inherit;font-weight:400}
+.gd-ta{display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--white);color:inherit;font:14px/1.55 inherit;font-weight:400;resize:vertical}
+.gd-ta:focus,.gd-lab select:focus,.gd-lab input:focus{outline:2px solid var(--green);outline-offset:1px}
+.gd-file input{display:block;margin-top:5px;font-size:13px;max-width:100%}
+.gd-ul{margin:0;padding-left:18px;display:grid;gap:7px;font-size:14px;line-height:1.5}
+.gd-diff{margin:8px 0;padding:10px 12px;border:1px solid var(--line-soft);border-radius:14px;background:var(--paper)}
+.gd-diff p{margin:0;font-size:14px;line-height:1.5}
+.gd-was{color:var(--muted);text-decoration:line-through;margin-bottom:6px!important}
+.gd-now{color:var(--ok-fg);font-weight:600}
+.gd-fb{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:22px}.gd-fb b{font-family:'Young Serif',Georgia,serif;font-weight:400}
+.gd-dotscore{display:inline-flex;gap:4px}.gd-dotscore i{width:11px;height:11px;border-radius:50%;background:var(--line)}.gd-dotscore i.on{background:var(--green)}
+
+/* roadmap progress and matching openings */
+.gd-prog{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:12px 0}
+.gd-prog span{color:var(--muted);font-size:.9rem}
+.gd-prog progress{width:100%;height:8px;accent-color:#1f7a4d}
+.gd-tick{min-height:36px;margin:4px 8px 8px 0;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--white);color:inherit;font:inherit;font-size:.85rem;cursor:pointer}
+.gd-tick[aria-pressed=true]{background:#1f7a4d;border-color:#1f7a4d;color:#fff}
+.gd-tick[aria-pressed=true]::before{content:"\2713  "}
+button.gd-link{cursor:pointer;font:inherit}
+.gd-match{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin-top:10px}
+.gd-mc{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--white)}
+.gd-mc span{color:var(--muted);font-size:.85rem}
+
+/* language, voice, scam check */
+.gd-lang{min-height:32px;border:1px solid var(--line);border-radius:999px;background:var(--white);color:inherit;font:inherit;font-size:.8rem;padding:0 8px}
+.gd-mic{flex:none;width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:var(--white);cursor:pointer}
+.gd-mic.on{border-color:#1f7a4d;box-shadow:0 0 0 3px rgba(31,122,77,.3)}
+.gd-tool textarea[name=post]{width:100%;box-sizing:border-box;margin:8px 0}

@@ -9,8 +9,14 @@ import { loadCatalog } from '../catalog/catalog.js';
 import { tierText } from '../catalog/group.js';
 import { indexCourses, buildPlan } from './guide.courses.js';
 import { bookLinks, libraryHref, bestCopy } from './guide.books.js';
+import { toolChips } from './guide.tools.js';
 import { askGuideFull, resetAsk, rateAnswer, logRefused, openChat, forgetChat, whenSaved } from './guide.ai.js';
 import { buildRoadmap, roadmapText, totalWeeks, saveRoadmap, loadRoadmap, forgetRoadmap } from './guide.roadmap.js';
+import { stepsOf, status, loadProgress, saveProgress, PROJECT_STEP } from './guide.progress.js';
+import { matchOpenings, matchCards } from './guide.matches.js';
+import { payText } from './salary.js';
+import { LANGS, getLang, setLang, t as tr } from './guide.i18n.js';
+import { scamCheck, scamForm, scamHtml } from './guide.scam.js';
 // Career guide on the landing page: a chat that asks for the dream job, checks the person's qualifications and skills against it,
 // and says what is missing, then turns the gaps into a course plan (guide.courses.js), and finally into a 3-phase roadmap with books that can be saved and shared (guide.roadmap.js).
 // It is a guided conversation written in plain rules, plain rules, and nothing leaves the browser, until the person chooses "Ask the guide a question" (guide.ai.js): then that question, the job and the skill list go to the server's AI.
@@ -34,10 +40,15 @@ export function mountGuide(me) {
     }
     g = { id: (mountGuide.n = (mountGuide.n || 0) + 1), me, step: 'job', role: null, p: null, own: false, busy: false, savedGuide: null };
     root.innerHTML = `<div class="gd-intro"><h2>Tell us your dream job. We will map the way there.</h2><p class="lead">Answer a few quick questions and get an honest check of where you stand, what is missing and what to learn first.</p></div>
-<div class="gd" role="region" aria-label="Career guide chat"><div class="gd-top"><span class="gd-av" aria-hidden="true">F</span><div class="gd-who"><b>Fyndr guide</b><small>Your answers stay in this browser until you ask the guide a question.</small></div><button type="button" class="gd-reset" data-act="guide-reset">Start over</button></div>
+<div class="gd" role="region" aria-label="Career guide chat"><div class="gd-top"><span class="gd-av" aria-hidden="true">F</span><div class="gd-who"><b>Fyndr guide</b><small>Your answers stay in this browser until you ask the guide a question.</small></div><select class="gd-lang" aria-label="Language">${LANGS.map(l => `<option value="${l[0]}"${l[0] === getLang() ? ' selected' : ''}>${l[1]}</option>`).join('')}</select><button type="button" class="gd-reset" data-act="guide-reset">Start over</button></div>
 <div class="gd-msgs" id="gd-msgs" role="log" aria-live="polite"></div><div class="gd-quick" id="gd-quick"></div>
 <form class="gd-form" data-form="guide" autocomplete="off"><input id="gd-in" name="msg" maxlength="200" aria-label="Your answer" placeholder="Type your dream job"><button class="gd-send" aria-label="Send">${SEND}</button></form><p class="err gd-err"></p></div>
 <section class="gd-prev" id="gd-prev" aria-label="Previous chats" hidden></section>`;
+    root.querySelector('.gd-lang').onchange = e => {
+        setLang(e.target.value);
+        restart();
+    };
+    voice(root);
     greet(g.id);
     refreshPrev();
 }
@@ -88,6 +99,7 @@ function ask(step, ph, chips = []) {
     if (i) {
         i.value = '';
         i.placeholder = ph;
+        i.maxLength = step === 't-mock' ? 800 : 200; // a mock interview answer is a few sentences
     }
     if (q) {
         q.innerHTML = chips.map(c => chip(c[0], c[1], c[2] || step)).join('');
@@ -115,14 +127,20 @@ async function greet(id) {
     const back = roleById(saved.roleId);
     const keep = loadRoadmap();
     await flow(async () => {
-        await say(id, `Hi${first ? ' ' + esc(first) : ''}! I am the Fyndr career guide.`, 'What is your dream job? Type it below, or tap an example.');
-        ask('job', 'Type your dream job, e.g. Data analyst', [...(keep ? [['Open my saved roadmap: ' + keep.role.title, 'x', 'saved']] : []), ...(back ? [['Continue: ' + back.title, back.id, 'role']] : []), ...EXAMPLES.map(t => [t, t, 'job'])]);
+        await say(id, getLang() === 'en' ? `Hi${first ? ' ' + esc(first) : ''}! I am the Fyndr career guide.` : tr('hello'), tr('job'));
+        ask('job', 'Type your dream job, e.g. Data analyst', [...(keep ? [['Open my saved roadmap: ' + keep.role.title, 'x', 'saved']] : []), ...(back ? [['Continue: ' + back.title, back.id, 'role']] : []), ...EXAMPLES.map(t => [t, t, 'job']), ...toolChips(false)]);
     });
     if (pending && g && g.id === id) {
         await drain(); // the job was typed on the landing page before the chat was ready
     }
 }
 
+// What the practice tools (guide.tools.js) may use of this chat.
+const kit = () => ({ g, put, say, ask, alive });
+export async function tool(name, d) {
+    await (await import('./guide.tools.js')).form(kit(), name, d);
+    jump();
+}
 export function pick(label, value, kind) {
     return flow(async id => {
         if (kind === 'reset') {
@@ -130,14 +148,21 @@ export function pick(label, value, kind) {
         }
         put('me', esc(label));
         $('#gd-quick').innerHTML = '';
+        if (kind.startsWith('t-')) {
+            return (await import('./guide.tools.js')).pick(kit(), id, value, kind);
+        }
         if (kind === 'plan') {
             return plan(id);
+        }
+        if (kind === 'scam') {
+            put('bot', scamForm);
+            return;
         }
         if (kind === 'roadmap' || kind === 'save' || kind === 'share' || kind === 'saved' || kind === 'forget') {
             return ({ roadmap, save: saveIt, share: shareIt, saved: openSaved, forget: forgetIt })[kind](id);
         }
         if (kind === 'aiask') {
-            await say(id, 'Ask me anything about this path, for example: what should I build first, how do I show these skills on a resume, or how do I prepare for the interview.', '<small>Only your question, this job and your skill list are sent to the AI that answers. Your name and email are not.</small>');
+            await say(id, getLang() === 'en' ? 'Ask me anything about this path, for example: what should I build first, how do I show these skills on a resume, or how do I prepare for the interview.' : tr('ask'), '<small>Only your question, this job and your skill list are sent to the AI that answers. Your name and email are not.</small>');
             return ask('aiq', 'Type your question', [['Back to my plan', 'x', 'back']]);
         }
         if (kind === 'back') {
@@ -166,7 +191,7 @@ export function pick(label, value, kind) {
     });
 }
 export const send = text => flow(async id => {
-    const t = String(text || '').trim().slice(0, 200);
+    const t = String(text || '').trim().slice(0, g.step === 't-mock' ? 800 : 200);
     if (!t) {
         return;
     }
@@ -176,6 +201,9 @@ export const send = text => flow(async id => {
 });
 
 async function step(id, t, s) {
+    if (s.startsWith('t-')) {
+        return (await import('./guide.tools.js')).step(kit(), id, t, s);
+    }
     if (s === 'aiq') {
         return aiAnswer(id, t);
     }
@@ -233,20 +261,24 @@ const answerRow = (text, i, r) => put('bot', esc(text).replace(/\n/g, '<br>') + 
 async function aiAnswer(id, t) {
     const wait = put('bot', '<span class="gd-dots" aria-label="Thinking"><i></i><i></i><i></i></span>');
     try {
-        const a = await askGuideFull(t, g);
+        const a = await askGuideFull(t, g, text => {
+            const bub = wait && wait.querySelector('.gd-bub');
+            bub && (bub.textContent = text);
+        });
         wait && wait.remove();
         if (alive(id)) {
             if (a.blocked) {
-                put('bot', esc(a.reply)); // a fixed refusal: no thumbs, but staff can see what was refused
+                put('bot', esc(tr('refused') || a.reply)); // a fixed refusal: no thumbs, but staff can see what was refused
                 logRefused(t, a);
             } else {
-                answerRow(a.reply, a.index);
+                const row = answerRow(a.reply, a.index);
+                showMatches(row, a, t);
                 whenSaved().then(refreshPrev);
             }
         }
     } catch (e) {
         wait && wait.remove();
-        alive(id) && put('bot', esc(e.message || 'The guide could not answer right now.') + ' You can still use the plan above.');
+        alive(id) && put('bot', getLang() === 'en' ? esc(e.message || tr('fail')) + ' You can still use the plan above.' : tr('fail'));
     }
     alive(id) && ask('aiq', 'Ask another question', g.role ? [['Back to my plan', 'x', 'back']] : [['Start a new chat', 'x', 'reset']]);
 }
@@ -368,7 +400,7 @@ async function chosen(id, role) {
     return ask('qual', 'Or type it, e.g. B.Tech', QUAL.map(x => [x, x]));
 }
 
-const moreChips = () => [['Ask the guide a question', 'x', 'aiask'], ['Add more skills', 'x', 'more'], ['Try a different job', 'x', 'change'], ['Start over', 'x', 'reset']].filter(c => c[2] !== 'reset');
+const moreChips = () => [['Ask the guide a question', 'x', 'aiask'], ...toolChips(true), ['Add more skills', 'x', 'more'], ['Try a different job', 'x', 'change'], ['Start over', 'x', 'reset']].filter(c => c[2] !== 'reset');
 const ADVICE = {
     close: 'You are close. What is left is mostly proof: build one or two projects that show these skills, then start applying.',
     solid: 'You already have a real base. Close the core gaps first, then the nice-to-haves, and keep a project for each new skill.',
@@ -449,7 +481,7 @@ async function plan(id) {
 }
 
 // ---------- Part 3: books, the 3-phase roadmap, save and share ----------
-const afterRoadmap = () => ask('job', 'Or type another dream job', [['Ask the guide a question', 'x', 'aiask'], ['Save my roadmap', 'x', 'save'], ['Share my roadmap', 'x', 'share'], ['Add skills I have', 'x', 'more'], ['Try a different job', 'x', 'change']]);
+const afterRoadmap = () => ask('job', 'Or type another dream job', [['Ask the guide a question', 'x', 'aiask'], ...toolChips(true), ['Save my roadmap', 'x', 'save'], ['Share my roadmap', 'x', 'share'], ['Add skills I have', 'x', 'more'], ['Try a different job', 'x', 'change']]);
 async function roadmap(id) {
     if (!g.a) {
         return;
@@ -460,7 +492,7 @@ async function roadmap(id) {
         return;
     }
     g.r = buildRoadmap(g.a, pl);
-    live(put('bot', roadmapCard(g.r)));
+    track(put('bot', roadmapCard(g.r)), g.r);
     await say(id, `Work through it in order: about ${totalWeeks(g.r)} weeks in total at roughly 5 hours a week. Move to the next phase only when the current one is done.`, g.me ? 'When you learn a skill, add it to your Fyndr profile so job matching sees it.' : 'Create a free account and add each skill you learn to your profile, so job matching sees it.');
     afterRoadmap();
 }
@@ -504,7 +536,7 @@ async function openSaved(id) {
     }
     g.r = r;
     await say(id, `Here is the roadmap you saved${r.at ? ' on ' + new Date(r.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : ''}. It shows your skills as they were then. Type a job to start a fresh check.`);
-    live(put('bot', roadmapCard(r)));
+    track(put('bot', roadmapCard(r)), r);
     ask('job', 'Or type a dream job for a fresh check', [['Share my roadmap', 'x', 'share'], ['Delete my saved roadmap', 'x', 'forget'], ['Try a different job', 'x', 'change']]);
 }
 async function forgetIt(id) {
@@ -565,20 +597,133 @@ function roadmapCard(r) {
         const u = l.app ? l.u : safeUrl(l.u);
         return u ? `<a class="${cls}" href="${esc(u)}"${l.app ? '' : ' target="_blank" rel="noopener noreferrer"'}>${esc(l.n)}</a>` : '';
     };
+    const tick = s => (g && g.me ? `<button type="button" class="gd-tick" data-act="guide-step" data-id="${esc(s)}" aria-pressed="false">Mark as done</button>` : '');
     const bookEl = (b, n) => `<div class="gd-book"${n === 0 ? ` data-bk="${esc(b.t)}"` : ''}><b>${esc(b.t)}</b><span>${esc(b.a)}</span>${n === 0 ? '<p class="gd-live" aria-live="polite"></p>' : ''}<div class="gd-links">${b.free ? link({ n: 'Free official edition', u: b.free }) : ''}${bookLinks(b).map(l => link(l)).join('')}</div></div>`;
     const item = (it, i) => {
         const c = it.courses[0];
         const cl = c ? `<div class="gd-course"><b>Course: ${esc(c.t)}</b>${c.u ? `<div class="gd-links">${link({ n: c.n ? 'Open on ' + c.n : 'Open course', u: c.u })}</div>` : ''}</div>` : it.search.length ? `<div class="gd-course"><b>Find a ${esc(it.label)} course</b><div class="gd-links">${it.search.map(l => link(l)).join('')}</div></div>` : '';
         const bl = it.books.length ? it.books.map((b, n) => bookEl(b, n)).join('') : `<div class="gd-book"><b>No hand-picked book for this one yet</b><div class="gd-links">${link({ n: 'Search the Library for ' + it.label, u: libraryHref(it.label), app: true })}</div></div>`;
-        return `<li class="gd-step"><span class="gd-num">${i + 1}</span><div><h4>${esc(it.label)} <small class="gd-why ${it.tier}">${LEVEL_WHY[it.tier]}</small></h4>${cl}${bl}</div></li>`;
+        return `<li class="gd-step"><span class="gd-num">${i + 1}</span><div><h4>${esc(it.label)} <small class="gd-why ${it.tier}">${LEVEL_WHY[it.tier]}</small></h4>${tick(it.label)}${cl}${bl}</div></li>`;
     };
     const phase = (p, n) => {
         const body = p.id === 'projects'
-            ? `<ul class="gd-ideas">${p.ideas.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${p.uses && p.uses.length ? `<p class="desc">Use ${esc(list(p.uses))} in it, so the project shows what you just learned.</p>` : ''}<div class="gd-links"><button type="button" class="gd-link" data-act="guide-openings" data-id="${esc(r.role.title)}">Find ${esc(r.role.title)} openings</button><a class="gd-link" href="#/courses">Explore courses</a>${g && g.me ? '<a class="gd-link" href="#/profile">Update my profile</a>' : ''}</div>`
+            ? `<ul class="gd-ideas">${p.ideas.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${p.uses && p.uses.length ? `<p class="desc">Use ${esc(list(p.uses))} in it, so the project shows what you just learned.</p>` : ''}<div class="gd-links"><button type="button" class="gd-link" data-act="guide-openings" data-id="${esc(r.role.title)}">Find ${esc(r.role.title)} openings</button>${tick(PROJECT_STEP)}<a class="gd-link" href="#/courses">Explore courses</a>${g && g.me ? '<a class="gd-link" href="#/profile">Update my profile</a>' : ''}</div>`
             : p.items.length ? `<ol class="gd-steps" start="1">${p.items.map(item).join('')}</ol>` : '<p class="desc">Nothing extra to learn here for now. Use these weeks to finish the foundations well.</p>';
         return `<section class="gd-phase ${esc(p.id)}"><header><span class="gd-pn">${n + 1}</span><div><h4>${esc(p.title)}</h4><p class="desc">${esc(PHASE_NOTE[p.id] || '')}</p></div><span class="gd-wk">about ${p.weeks} week${p.weeks === 1 ? '' : 's'}</span></header>${body}</section>`;
     };
-    return `<div class="gd-card gd-road"><div class="gd-head"><div><h3>Your roadmap: ${esc(r.role.title)}</h3><p class="desc">Three phases, about ${totalWeeks(r)} weeks at roughly 5 hours a week.${r.more ? ` ${r.more} more skill${r.more > 1 ? 's' : ''} can wait until these are done.` : ''}</p></div></div>${r.phases.map(phase).join('')}<p class="desc">The books are a hand-made list of well-known titles. Fyndr has not checked that a copy is available, so use the Library search or the other links to find one, and compare prices before buying.</p></div>`;
+    return `<div class="gd-card gd-road"><div class="gd-head"><div><h3>Your roadmap: ${esc(r.role.title)}</h3><p class="desc">Three phases, about ${totalWeeks(r)} weeks at roughly 5 hours a week.${r.more ? ` ${r.more} more skill${r.more > 1 ? 's' : ''} can wait until these are done.` : ''}</p></div></div>${payText(r.role.title) ? `<p class="desc">${esc(payText(r.role.title))}</p>` : ''}${g && g.me ? '<div class="gd-prog" aria-live="polite"></div>' : ''}${r.phases.map(phase).join('')}<p class="desc">The books are a hand-made list of well-known titles. Fyndr has not checked that a copy is available, so use the Library search or the other links to find one, and compare prices before buying.</p></div>`;
+}
+
+// ---------- progress on the roadmap, and matching openings under an answer ----------
+function paint(row) {
+    const { r, p } = row.gdProg;
+    const s = status(p, stepsOf(r), totalWeeks(r));
+    row.querySelectorAll('.gd-tick').forEach(b => {
+        const on = !!p && p.done.includes(b.dataset.id);
+        b.setAttribute('aria-pressed', on);
+        b.textContent = on ? 'Done' : 'Mark as done';
+    });
+    const h = row.querySelector('.gd-prog');
+    h && (h.innerHTML = `<b>Week ${s.week} of ${s.total}</b><span>${s.done} of ${s.of} steps done</span><progress value="${s.done}" max="${s.of}" aria-label="Roadmap progress"></progress>`);
+}
+async function track(row, r) {
+    if (!row) {
+        return;
+    }
+    live(row);
+    if (!g.me) {
+        return;
+    }
+    row.gdProg = { r, p: null, ready: false };
+    paint(row);
+    try {
+        row.gdProg.p = await loadProgress(r.role.title);
+        row.gdProg.ready = true; // ticking waits for this, so saved steps are never overwritten
+        paint(row);
+    } catch (e) {
+        row.querySelector('.gd-prog').textContent = 'Your saved progress could not be loaded. ' + (e.message || '');
+    }
+}
+export async function tickStep(b, step) {
+    const row = b.closest('.gd-row');
+    const t = row && row.gdProg;
+    if (!t || !t.ready || t.busy) {
+        return;
+    }
+    t.busy = true;
+    const had = !!t.p && t.p.done.includes(step);
+    const done = had ? t.p.done.filter(x => x !== step) : [...((t.p && t.p.done) || []), step];
+    row.querySelector('.gd-add')?.remove();
+    try {
+        t.p = await saveProgress({ ...t.p, role: t.r.role.title, steps: stepsOf(t.r), done });
+        paint(row);
+        if (!had && step !== PROJECT_STEP) {
+            b.insertAdjacentHTML('afterend', `<button type="button" class="gd-link gd-add" data-act="guide-skill" data-id="${esc(step)}">Add ${esc(step)} to my profile</button>`);
+        }
+    } catch (e) {
+        row.querySelector('.gd-prog').textContent = e.message || 'Your progress could not be saved.';
+    } finally {
+        t.busy = false;
+    }
+}
+export async function addSkill(b, skill) {
+    b.disabled = true;
+    try {
+        const p = (await api('/profile')).profile || {};
+        if (!p.done) {
+            b.textContent = 'Complete your profile first';
+            return;
+        }
+        const name = String(skill).slice(0, 30);
+        const skills = p.skills || [];
+        if (!skills.some(x => x.toLowerCase() === name.toLowerCase())) {
+            if (skills.length >= 30) {
+                b.textContent = 'Your profile already has 30 skills';
+                return;
+            }
+            await api('/profile', 'PUT', { ...p, skills: [...skills, name] });
+        }
+        b.textContent = 'In your profile';
+    } catch (e) {
+        b.disabled = false;
+        b.textContent = e.message || 'Could not add it. Try again';
+    }
+}
+async function showMatches(row, a, question) {
+    try {
+        const all = await api('/listings?type=Job,Internship,Course');
+        const items = matchOpenings(all, a.live, question, a.role);
+        if (row && row.isConnected && items.length) {
+            items.forEach(l => (S.lmap[l.id] = l));
+            row.querySelector('.gd-bub').insertAdjacentHTML('beforeend', matchCards(items, esc));
+        }
+    } catch { } // no listings, no cards
+}
+
+export async function checkScam(d) {
+    let all = [];
+    try {
+        all = await api('/listings?type=Job,Internship,Course');
+    } catch { }
+    put('bot', scamHtml(scamCheck(d.post, all), esc));
+}
+// Voice typing with the browser's own speech recognition. No button when the browser has none.
+function voice(root) {
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const input = root.querySelector('#gd-in');
+    if (!Speech || !input) {
+        return;
+    }
+    input.insertAdjacentHTML('afterend', '<button type="button" class="gd-mic" aria-label="Speak your question" title="Your browser may send the audio to its maker to turn it into text">\u{1F3A4}</button>');
+    const b = input.nextElementSibling;
+    b.onclick = () => {
+        const rec = new Speech();
+        rec.lang = LANGS.find(l => l[0] === getLang())[2];
+        rec.onresult = e => (input.value = e.results[0][0].transcript.slice(0, 200));
+        rec.onstart = () => b.classList.add('on');
+        rec.onend = () => b.classList.remove('on');
+        rec.start();
+    };
 }
 
 const drain = () => {

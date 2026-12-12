@@ -98,3 +98,6 @@ Versions follow [Semantic Versioning](https://semver.org): MAJOR.MINOR.PATCH. MA
 
 ## Many AI keys
 - api-keys/keys.txt, AI_API_KEYS and AI_API_KEY form a key pool (server/lib/api-keys.js): the next key is used when one runs out of quota or is rejected. Daily allowance is 700 per key.
+
+## Guide AI, part 2: resume and interview help
+- Check my resume (+ 3-line profile summary), cover letter writer, mock interview (5 questions, score out of 5, summary) and aptitude practice, all inside the guide chat, all rule-based so they use no AI calls and send nothing out.

@@ -161,6 +161,17 @@ service cloud.firestore {
           && request.resource.data.get('src', '') is string && request.resource.data.get('src', '').size() <= 40;
       }
 
+      // Roadmap progress (users/{uid}/progress/{job}): owner only.
+      match /progress/{jobId} {
+        allow read, delete: if signedIn() && userId == me();
+        allow create, update: if signedIn() && userId == me()
+          && request.resource.data.keys().hasOnly(['role', 'steps', 'done', 'started', 'updated'])
+          && request.resource.data.role is string && request.resource.data.role.size() <= 80
+          && request.resource.data.steps is list && request.resource.data.steps.size() <= 40
+          && request.resource.data.done is list && request.resource.data.done.size() <= 40
+          && request.resource.data.started is number && request.resource.data.updated is number;
+      }
+
       // Saved "Ask the guide" chats (users/{uid}/chats/{chatId}). ONLY the student can read, change or delete their own: staff cannot read them.
       // The rules check the shape and the size (at most 40 messages, a title of 80 characters); the app keeps each message short and keeps at most 30 chats.
       match /chats/{chatId} {

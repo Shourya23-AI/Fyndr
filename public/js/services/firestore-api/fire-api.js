@@ -171,20 +171,21 @@ async function run(path, method, b, fu) {
     // Removes an account and everything that hangs off it: applications (with their resume copies), listings, saved items, files, phone claim.
     const purge = async u => {
         const org = u.role === 'org';
-        const [ls, ap, sv, rp, ch, af] = await Promise.all([
+        const [ls, ap, sv, rp, ch, af, pg] = await Promise.all([
             org ? m.getDocs(m.query(col('listings'), m.where('orgId', '==', u.id))) : { docs: [] },
             m.getDocs(m.query(col('applications'), m.where(org ? 'orgId' : 'userId', '==', u.id))),
             m.getDocs(m.collection(db, 'users', u.id, 'saved')),
             m.getDocs(m.query(col('reports'), m.where('userId', '==', u.id))).catch(() => ({ docs: [] })), // (a person can only list their own reports if the rules allow it; staff deleting an account can)
             m.getDocs(m.collection(db, 'users', u.id, 'chats')).catch(() => ({ docs: [] })), // saved guide chats
-            m.getDocs(m.query(col('aiFeedback'), m.where('userId', '==', u.id))).catch(() => ({ docs: [] })) // guide answer ratings
+            m.getDocs(m.query(col('aiFeedback'), m.where('userId', '==', u.id))).catch(() => ({ docs: [] })), // guide answer ratings
+            m.getDocs(m.collection(db, 'users', u.id, 'progress')).catch(() => ({ docs: [] })) // roadmap progress
         ]);
         await dropApps(rows(ap));
         const bt = m.writeBatch(db);
         await dropBlob(bt, u.id, 'resume', u.resume?.chunks || 0);
         await dropBlob(bt, u.id, 'proof', u.proof?.chunks || 0);
         await bt.commit();
-        const refs = [...ls.docs.map(x => x.ref), ...sv.docs.map(x => x.ref), ...rp.docs.map(x => x.ref), ...ch.docs.map(x => x.ref), ...af.docs.map(x => x.ref)];
+        const refs = [...ls.docs.map(x => x.ref), ...sv.docs.map(x => x.ref), ...rp.docs.map(x => x.ref), ...ch.docs.map(x => x.ref), ...af.docs.map(x => x.ref), ...pg.docs.map(x => x.ref)];
         if (u.phone) {
             // The number may be shared: only the last account to leave removes it; the others just give up their place.
             const pr = ref('phones', digits(u.phone));

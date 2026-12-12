@@ -6,6 +6,7 @@ const { gate, BLOCKED } = require('../server/lib/scope');
 const { cache, budget, questionKey } = require('../server/lib/answer-cache');
 
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'fyndr-aiml4';
+const { extras, deltas } = require('../server/lib/reply-extras');
 const { pool, withKeys } = require('../server/lib/api-keys'); // on Vercel set AI_API_KEYS (many keys) or AI_API_KEY (one)
 const AI_BASE = (process.env.AI_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
 const AI_MODEL = process.env.AI_MODEL || 'llama-3.1-8b-instant';
@@ -76,7 +77,7 @@ module.exports = async (req, res) => {
         .map(m => ({ role: m.role, content: m.content.slice(0, 800) }));
     const g = body.guide && typeof body.guide === 'object' && oneLine(body.guide.role, 80) ? {
         role: oneLine(body.guide.role, 80), level: oneLine(body.guide.level, 30), qualification: oneLine(body.guide.qualification, 60),
-        experience: oneLine(body.guide.experience, 40), have: list(body.guide.have), missing: list(body.guide.missing)
+        experience: oneLine(body.guide.experience, 40), have: list(body.guide.have), missing: list(body.guide.missing), done: list(body.guide.done), next: oneLine(body.guide.next, 40)
     } : null;
 
     // off-topic and rule-breaking questions are answered here for free; the AI is not called
@@ -84,25 +85,37 @@ module.exports = async (req, res) => {
     if (refusal) return send(res, 200, { reply: refusal, live: [], search: '', blocked: true, why: refusal === BLOCKED ? 'blocked' : 'off', qk: questionKey(message) });
 
     // a similar question already answered: no AI call and the daily allowance is not spent (best effort: each server instance has its own cache and count)
-    const ck = cache.keyFor({ question: message, history, guide: g });
+    const ck = cache.keyFor({ question: message, history, guide: g, lang: body.lang });
     const hit = cache.get(ck);
     if (hit) return send(res, 200, { reply: hit, live: [], search: '', qk: questionKey(message) });
     if (!budget.spend()) return send(res, 503, { error: 'The guide is busy right now. Please try again in a little while.' });
 
-    const plan = g ? `\nThe person is working toward: ${g.role}${g.level ? ' (current level: ' + g.level + ')' : ''}.${g.have.length ? ' Skills they have: ' + g.have.join(', ') + '.' : ''}${g.missing.length ? ' Skills still missing: ' + g.missing.join(', ') + '.' : ''}${g.qualification ? ' Qualification: ' + g.qualification + '.' : ''}${g.experience ? ' Experience: ' + g.experience + '.' : ''}` : '';
+    const plan = g ? `\nThe person is working toward: ${g.role}${g.level ? ' (current level: ' + g.level + ')' : ''}.${g.have.length ? ' Skills they have: ' + g.have.join(', ') + '.' : ''}${g.missing.length ? ' Skills still missing: ' + g.missing.join(', ') + '.' : ''}${g.qualification ? ' Qualification: ' + g.qualification + '.' : ''}${g.experience ? ' Experience: ' + g.experience + '.' : ''}${g.done.length ? ' Roadmap steps they finished: ' + g.done.join(', ') + '.' + (g.next ? ' Next step: ' + g.next + '.' : '') + ' Mention this when it helps.' : ''}` : '';
     try {
         const r = await withKeys(pool, key => fetch(AI_BASE + '/chat/completions', {
             method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(25000),
-            body: JSON.stringify({ model: AI_MODEL, temperature: 0.3, max_tokens: 400, messages: [{ role: 'system', content: RULES + plan }, ...history, { role: 'user', content: message }] })
+            body: JSON.stringify({ model: AI_MODEL, temperature: 0.3, max_tokens: 400, stream: !!body.stream, messages: [{ role: 'system', content: RULES + plan + extras(g, body.lang) }, ...history, { role: 'user', content: message }] })
         }));
         if (r.status === 429) return send(res, 503, { error: 'The guide is busy right now. Please try again in a little while.' });
         if (!r.ok) return send(res, 503, { error: 'The guide is offline right now. Please try again later.' });
+        if (body.stream) {
+            res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
+            let all = '';
+            for await (const t of deltas(r.body)) {
+                all += t;
+                res.write(JSON.stringify({ t }) + '\n');
+            }
+            all = all.trim().slice(0, 1500);
+            all && cache.set(ck, all);
+            return res.end(all ? JSON.stringify({ done: true, reply: all, live: [], search: '', qk: questionKey(message) }) + '\n' : '');
+        }
         const d = await r.json();
         const text = String(d?.choices?.[0]?.message?.content || '').trim().slice(0, 1500);
         if (!text) return send(res, 503, { error: 'The guide is offline right now. Please try again later.' });
         cache.set(ck, text);
         return send(res, 200, { reply: text, live: [], search: '', qk: questionKey(message) });
     } catch (e) {
+        if (res.headersSent) return res.end(); // cut off mid-answer: the browser asks again without streaming
         if (e && e.busy) return send(res, 503, { error: 'The guide is busy right now. Please try again in a little while.' }); // every key is used up for now
         return send(res, 503, { error: 'The guide is offline right now. Please try again later.' });
     }
