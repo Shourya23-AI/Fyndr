@@ -4,6 +4,9 @@ Versions follow [Semantic Versioning](https://semver.org): MAJOR.MINOR.PATCH. MA
 (then a new `/api/v2` is added and `/api/v1` keeps working), MINOR = new features, PATCH = fixes. Change `version` in `package.json`; `/readyz` shows it.
 
 ## 1.2.0 (production hardening, in progress)
+### Fixed: the guide's AI could not see the site's listings on Vercel
+- On Vercel the AI function never had any listings (it always answered with no Fyndr data and no Open/Apply cards). It now reads the approved listings from Firestore (public by the existing rules, so no key and no rules change), drops expired ones, matches them to the question, tells the AI about them and returns their ids for the cards (`server/lib/live-listings.js`, `server/lib/match.js`). Both hosts share one matcher. Settings `AI_LISTINGS_MINUTES` (60) and `AI_LISTINGS_MAX` (1000). If Firestore cannot be read the AI answers without listings.
+- `test/vercel-assistant.test.js` (25 checks) runs the real function against a fake Firestore and a fake AI.
 ### Added: career guide AI, Part 5 (quality)
 - `ai/test-questions.md` grows from 9 to 40 rows in a table (kind, area, job, what to type, what a good result is): every feature of Parts 1 to 4, off-topic refusals, prompt-injection attempts (also hidden inside a pasted job post) and pay traps ("which company pays 50 LPA", a role with no checked pay figure).
 - New `test/ai-questions.test.js` reads that table and checks the free parts with a fake AI: 40 rows, every feature covered, refusals cost no AI call, a repeated question comes from the cache, and every ask/trap row reaches the AI with the no-invent rules and pay only where a checked figure exists.

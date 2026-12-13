@@ -19,9 +19,7 @@ const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'fyndr'; // the model made from
 const TIMEOUT_MS = Number(process.env.OLLAMA_TIMEOUT_MS) || 60000;
 const CATALOG = path.join(__dirname, '..', '..', 'public', 'catalog');
 
-const STOP = new Set('a an and are as at be but by can do for from get how i in is it me my of on or the to what which who with you your want need looking find show give tell about any some please job jobs internship internships course courses'.split(' '));
-const words = q => String(q || '').toLowerCase().split(/[^a-z0-9+#.]+/).filter(w => w.length > 1 && !STOP.has(w));
-const oneLine = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+const { words, oneLine, top, searchWords, pickLive } = require('./match'); // shared with the Vercel function
 
 // The built-in catalog is a list of compact rows. For the assistant only the distinct topics and roles matter.
 let topics = null;
@@ -58,16 +56,12 @@ function loadTopics() {
     return topics;
 }
 
-const score = (ws, hay) => ws.reduce((n, w) => n + (hay.includes(w) ? 1 : 0), 0);
-const top = (list, hayOf, ws, n) => list.map(x => [score(ws, hayOf(x)), x]).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0]).slice(0, n).map(([, x]) => x);
-
 // Everything the model may use for one question.
 async function retrieve(question, history, me, guide) {
-    const ws = words([question, guide?.role, ...history.filter(m => m.role === 'user').slice(-2).map(m => m.content), ...(me?.skills || [])].join(' '));
+    const ws = searchWords(question, history, guide?.role, me?.skills);
     const t = loadTopics();
     const isExpired = await expiryRule();
-    const live = top(db.listings.filter(x => x.status === 'approved' && !isExpired(x)), x => (x.title + ' ' + x.orgName + ' ' + (x.description || '') + ' ' + x.location + ' ' + x.type).toLowerCase(), ws, 5)
-        .map(x => ({ id: x.id, title: oneLine(x.title, 90), org: oneLine(x.orgName, 60), type: x.type, place: oneLine(x.location, 40), pay: oneLine(x.pay || x.stipend || '', 40) }));
+    const live = pickLive(db.listings, isExpired, ws);
     const roles = top(t.jobs, x => (x.title + ' ' + x.skills + ' ' + x.cat + ' ' + x.cities.join(' ')).toLowerCase(), ws, 5)
         .map(x => ({ role: x.title, kind: x.kind === 'i' ? 'internship' : 'job', cities: x.cities.slice(0, 5), skills: x.skills }));
     const courses = top(t.courses, x => (x.title + ' ' + x.skills + ' ' + x.cat).toLowerCase(), ws, 5).map(x => ({ topic: x.title, skills: x.skills }));

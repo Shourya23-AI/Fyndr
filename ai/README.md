@@ -56,13 +56,20 @@ The daily count (`ASSISTANT_DAILY`, 700) now also applies on Vercel (`api/assist
 ## What the guide does besides answering
 All of this is in `public/js/features/guide/`. The AI is used only for "Ask the guide"; everything else runs from fixed rules and tables.
 - **Typed text after the check** (`typedKind` in `guide.engine.js`): a greeting ("hi") gets a free reply, a clear question goes to the AI, and anything else is read as skills ("SQL, Excel"). A question is never saved as a skill.
-- **Matching openings** (`guide.matches.js`): under an answer, up to 3 small cards with Open and Apply for real Fyndr listings. The Node server tells the browser which listings matched; on Vercel the browser matches on title words instead. Built-in roles and courses are search links, so they get Open only. No match, no cards.
+- **Matching openings** (`guide.matches.js`): under an answer, up to 3 small cards with Open and Apply for real Fyndr listings. The server tells the browser which listings matched (the Node server from its own database, the Vercel function from the site's Firestore listings, see below); if it found none, the browser matches on title words as a fallback. Built-in roles and courses are search links, so they get Open only. No match, no cards.
 - **Roadmap progress** (`guide.progress.js`): ticked steps are saved in `users/{uid}/progress/{job}` (only that student can read them). The finished skills and the next step are sent to the AI so it can say "you finished SQL, next is Power BI".
 - **Roles** (`roles.js`): 51 roles, each with skills, minimum qualification, summary and example projects. A word in a role or course title also lets a question through the gate.
 - **Fresher pay** (`salary.js`, same data as `server/lib/salary.json`, a test checks they match): only roles with a figure found in the source are listed, today 7 roles, with the source and the date it was read. Shown in the roadmap and given to the AI with "approximate". A role with no figure shows none, and the AI is told never to invent one. To add a role: find a figure in a named source, add it to both files, and change `source` to name the source and date.
 - **Scam check** (`guide.scam.js`): red flags in a pasted post, in the browser. It is guidance, not proof, and it also names employers Fyndr already lists.
 - **Hindi and Kannada**: the language box sets the AI's reply language and the guide's main fixed messages (`guide.i18n.js`), and the voice input language. Other fixed texts stay in English. Voice typing uses the browser's own speech recognition and is hidden when the browser has none; some browsers send the audio to their maker, and the button's tooltip says so.
 - **Streaming**: on Vercel the answer appears word by word (`api/assistant.js`, read by `guide.stream.js`). The Node server sends the whole answer at once. If a stream breaks, the browser asks again for the whole answer.
+
+## Listings the AI can see
+The AI is only told about listings that are **approved and not expired** (same expiry rule as the website), best match first, at most 5, and only title, company, type, place and pay. Descriptions are used to match but never sent. It is told to name them briefly and never to invent one; the cards under the answer carry the Open and Apply buttons.
+- **Node server** (`node server.js`): from its own database (`assistant.js`).
+- **Vercel**: the site's listings live in Firestore and approved ones are public, so the function (`api/assistant.js`, `server/lib/live-listings.js`) reads them over Firestore's REST API. No key and no Firestore rules change. The list is kept in memory for `AI_LISTINGS_MINUTES` (60) so a warm instance reads the collection at most once an hour; up to `AI_LISTINGS_MAX` (1000) listings are read each time and these reads count toward Firestore's free daily reads. A reply that used listings is never cached.
+- If Firestore cannot be read, the AI still answers, without listings, and the Vercel log says why (`[live-listings] could not read the listings: Firestore answered 403`).
+- The question's words are matched against titles, company, place, type and description, plus the job picked in the guide. Built-in roles and courses are not sent on Vercel, only on the Node server.
 
 ## All settings
 Set them where the server runs (Render: Environment tab; Vercel: Settings, Environment Variables, then Redeploy). None is needed except an AI key.
@@ -77,6 +84,8 @@ Set them where the server runs (Render: Environment tab; Vercel: Settings, Envir
 | `ASSISTANT` | on | `off` turns the guide's AI off. |
 | `ASSISTANT_DAILY` | 700 per key | Real AI calls a day for the site. Refusals and cache hits do not count. |
 | `ASSISTANT_LIMIT` | 10 | Questions per student per 10 minutes. |
+| `AI_LISTINGS_MINUTES` | 60 | Vercel: how long the list of site listings is kept before Firestore is read again. |
+| `AI_LISTINGS_MAX` | 1000 | Vercel: most listings read from Firestore at a time. |
 | `ANSWER_CACHE` | on | `off` turns the cache off. |
 | `ANSWER_CACHE_MINUTES` | 360 | How long a reply is kept. |
 | `ANSWER_CACHE_MAX` | 500 | How many replies are kept. |
@@ -93,6 +102,7 @@ The keys file `api-keys/keys.txt` is never on Vercel.
 
 ## Known differences between the Node server and Vercel
 - Streaming: Vercel only.
+- Built-in roles and courses are in the AI's data on the Node server only. Site listings are in both.
 - The free gate on Vercel does not use the "word in a role or course title" rule, so a career question with no word from the gate's list is refused there more often.
 - The cache and the daily count live in each warm Vercel instance, so they are approximate there.
 
