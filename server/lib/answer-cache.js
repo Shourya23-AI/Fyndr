@@ -93,7 +93,7 @@ function createCache({ ttlMs = TTL_MIN * 60e3, max = MAX_ENTRIES, now = Date.now
             }
         }
         map.delete(key);
-        map.set(key, { reply: text.slice(0, 1500), exp: t + ttlMs });
+        map.set(key, { reply: text.slice(0, 2500), exp: t + ttlMs });
         s.stored++;
     }
     return { keyFor, get, set, clear: () => map.clear(), stats: () => ({ ...s, size: map.size, max, ttlMinutes: Math.round(ttlMs / 60e3), disabled }) };

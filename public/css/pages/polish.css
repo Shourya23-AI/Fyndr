@@ -84,3 +84,10 @@
 .lk-page .lcard:hover{box-shadow:0 18px 34px -20px var(--shadow)}
 
 @media (prefers-reduced-motion:reduce){.gd-row,.ch-row{animation:none}.gd-qc,.gd-mc,.cm-card{transition:none}}
+
+/* The guide inside the member home page (.mh): that page draws the assistant's text without a bubble and has its own bubble colour, so these rules match its specificity */
+.mh .gd-bub{box-shadow:none}
+.mh .gd-row.me .gd-bub{background:linear-gradient(135deg,var(--green),var(--deep));color:#fff;box-shadow:0 8px 18px -10px color-mix(in srgb,var(--green) 70%,transparent)}
+:root[data-theme=dark] .mh .gd-row.me .gd-bub{color:var(--on-accent,#07120d)}
+.mh .gd-msgs{height:clamp(380px,62vh,640px)}
+.mh .gd-quick{max-height:132px;overflow-y:auto;padding-top:8px;border-top:1px solid var(--line-soft);background:var(--white)}

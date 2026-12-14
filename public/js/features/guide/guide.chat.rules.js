@@ -31,7 +31,7 @@ export function cleanChat(c, now = Date.now()) {
         .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
         .slice(-MAX_MESSAGES)
         .map(m => ({
-            role: m.role, content: m.content.trim().slice(0, m.role === 'user' ? 600 : 1500),
+            role: m.role, content: m.content.trim().slice(0, m.role === 'user' ? 600 : 2500),
             ...(m.rate === 1 || m.rate === -1 ? { rate: m.rate } : {}), ...(typeof m.qk === 'string' && /^[a-z0-9]{6,16}$/.test(m.qk) ? { qk: m.qk } : {})
         }));
     if (!messages.length) {

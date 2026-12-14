@@ -94,7 +94,7 @@ srv.close();
 const R = await import('../public/js/features/guide/guide.chat.rules.js');
 const ch = R.cleanChat({ id: 'zzz', created: 5, guide: { role: 'Data Analyst', level: 'base', have: ['Excel'], missing: ['SQL'], secret: 'x' }, messages: [{ role: 'system', content: 'hack' }, { role: 'user', content: 'What first?' }, { role: 'assistant', content: 'SQL.', rate: 1, qk: 'abc123def' }, { role: 'assistant', content: 'x'.repeat(5000), rate: 7 }] }, 99);
 ok(ch.messages.length === 3 && ch.messages.every(m => m.role !== 'system'), 'only user and assistant messages are saved');
-ok(ch.messages[2].content.length === 1500 && !('rate' in ch.messages[2]), 'long messages are cut, a bad rating is dropped');
+ok(ch.messages[2].content.length === 2500 && !('rate' in ch.messages[2]), 'long messages are cut, a bad rating is dropped');
 ok(ch.title === 'What first?' && ch.role === 'Data Analyst' && ch.created === 5 && ch.updated === 99 && !('secret' in ch.guide) && !('id' in ch), 'title, role and times are set; unknown fields are dropped');
 ok(R.cleanChat({ messages: Array.from({ length: 60 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: 'm' + i })) }).messages.length === 40, 'a chat keeps at most 40 messages');
 try { R.cleanChat({ messages: [] }); ok(false, 'an empty chat cannot be saved'); } catch { ok(true, 'an empty chat cannot be saved'); }

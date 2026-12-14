@@ -11,7 +11,7 @@ const BASE = () => (process.env.FIRESTORE_BASE || 'https://firestore.googleapis.
 const MAX = () => Number(process.env.AI_LISTINGS_MAX) || 1000;
 const TTL_MS = () => (Number(process.env.AI_LISTINGS_MINUTES) || 60) * 60e3;
 // Only what matching and the cards need. The description is used to match a question and is never sent to the AI.
-const FIELDS = ['title', 'orgName', 'description', 'location', 'type', 'pay', 'stipend', 'status', 'source', 'created', 'lastSeen'];
+const FIELDS = ['title', 'orgName', 'description', 'location', 'type', 'pay', 'stipend', 'duration', 'remote', 'status', 'source', 'created', 'lastSeen'];
 
 // Same rule as public/js/features/listings/expiry.js (a test checks they agree): imported listings count from the last time the importer saw them.
 const LIFE_DAYS = { import: 45, posted: 90 };

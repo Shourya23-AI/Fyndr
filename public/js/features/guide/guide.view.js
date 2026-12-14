@@ -42,7 +42,7 @@ export function mountGuide(me) {
     root.innerHTML = `<div class="gd-intro"><h2>Tell us your dream job. We will map the way there.</h2><p class="lead">Answer a few quick questions and get an honest check of where you stand, what is missing and what to learn first.</p></div>
 <div class="gd" role="region" aria-label="Career guide chat"><div class="gd-top"><span class="gd-av" aria-hidden="true">F</span><div class="gd-who"><b>Fyndr guide</b><small>Your answers stay in this browser until you ask the guide a question.</small></div><select class="gd-lang" aria-label="Language">${LANGS.map(l => `<option value="${l[0]}"${l[0] === getLang() ? ' selected' : ''}>${l[1]}</option>`).join('')}</select><button type="button" class="gd-reset" data-act="guide-reset">Start over</button></div>
 <div class="gd-msgs" id="gd-msgs" role="log" aria-live="polite"></div><div class="gd-quick" id="gd-quick"></div>
-<form class="gd-form" data-form="guide" autocomplete="off"><input id="gd-in" name="msg" maxlength="200" aria-label="Your answer" placeholder="Type your dream job, or ask me anything"><button class="gd-send" aria-label="Send">${SEND}</button></form><p class="err gd-err"></p></div>
+<form class="gd-form" data-form="guide" autocomplete="off"><input id="gd-in" name="msg" maxlength="500" aria-label="Your answer" placeholder="Type your dream job, or ask me anything"><button class="gd-send" aria-label="Send">${SEND}</button></form><p class="err gd-err"></p></div>
 <section class="gd-prev" id="gd-prev" aria-label="Previous chats" hidden></section>`;
     root.querySelector('.gd-lang').onchange = e => {
         setLang(e.target.value);
@@ -99,7 +99,7 @@ function ask(step, ph, chips = []) {
     if (i) {
         i.value = '';
         i.placeholder = ph;
-        i.maxLength = step === 't-mock' ? 800 : 200; // a mock interview answer is a few sentences
+        i.maxLength = step === 't-mock' ? 800 : 500; // a mock interview answer is a few sentences
     }
     if (q) {
         q.innerHTML = chips.map(c => chip(c[0], c[1], c[2] || step)).join('');
@@ -191,7 +191,7 @@ export function pick(label, value, kind) {
     });
 }
 export const send = text => flow(async id => {
-    const t = String(text || '').trim().slice(0, g.step === 't-mock' ? 800 : 200);
+    const t = String(text || '').trim().slice(0, g.step === 't-mock' ? 800 : 500);
     if (!t) {
         return;
     }
@@ -270,7 +270,9 @@ async function step(id, t, s) {
 // A typed question after the check: answered by the AI, using this person's job and gaps.
 const THUMB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v9H4v-9zM7 11l4-8c1.5 0 2.5 1 2.5 2.5V9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7"/></svg>';
 const thumbs = (i, r) => `<div class="gd-rate" role="group" aria-label="Was this answer helpful?"><button type="button" class="gd-th" data-act="guide-rate" data-id="${i}" data-s="up" aria-pressed="${r === 1}" aria-label="Helpful">${THUMB}</button><button type="button" class="gd-th down" data-act="guide-rate" data-id="${i}" data-s="down" aria-pressed="${r === -1}" aria-label="Not helpful">${THUMB}</button><span class="gd-thanks" aria-live="polite">${r ? 'Thanks for the feedback.' : ''}</span></div>`;
-const answerRow = (text, i, r) => put('bot', esc(text).replace(/\n/g, '<br>') + thumbs(i, r || 0));
+// the AI writes light Markdown: show bold, headings and bullets instead of raw symbols
+const rich = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#{1,4} +(.*)$/gm, '<b>$1</b>').replace(/^ *[*-] +/gm, '\u2022 ').replace(/\n/g, '<br>');
+const answerRow = (text, i, r) => put('bot', rich(text) + thumbs(i, r || 0));
 async function aiAnswer(id, t) {
     const wait = put('bot', '<span class="gd-dots" aria-label="Thinking"><i></i><i></i><i></i></span>');
     try {

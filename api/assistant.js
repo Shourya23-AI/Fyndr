@@ -5,15 +5,16 @@
 const crypto = require('crypto');
 const { gate, intent, BLOCKED } = require('../server/lib/scope');
 const { RULES } = require('../server/lib/rules');
+const { ground } = require('../server/lib/ground');
 const { cache, budget, questionKey } = require('../server/lib/answer-cache');
 
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'fyndr-aiml4';
-const { extras, deltas, provider } = require('../server/lib/reply-extras');
-const { searchWords, pickLive } = require('../server/lib/match');
+const { post, extras, deltas, provider } = require('../server/lib/reply-extras');
+const { searchWords, pickLive, counts } = require('../server/lib/match');
 const { source, isExpired } = require('../server/lib/live-listings'); // the site's approved listings, read from Firestore
 const { pool, withKeys } = require('../server/lib/api-keys'); // on Vercel set AI_API_KEYS (many keys) or AI_API_KEY (one)
 const AI_BASE = (process.env.AI_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
-const AI_MODEL = process.env.AI_MODEL || 'llama-3.1-8b-instant';
+const AI_MODEL = process.env.AI_MODEL || 'openai/gpt-oss-120b';
 const LIMIT = Number(process.env.ASSISTANT_LIMIT) || 10; // messages per person ...
 const WINDOW = 10 * 60e3; // ... per 10 minutes (best effort: each server instance counts on its own)
 const hits = new Map();
@@ -86,7 +87,9 @@ module.exports = async (req, res) => {
     // The listings that match this question (read from Firestore, kept in memory). If Firestore cannot be reached there are none and the AI still answers.
     // A reply that depended on listings is never cached or served from the cache: listings change.
     const want = intent([message, ...history.filter(m => m.role === 'user').slice(-1).map(m => m.content)].join(' '));
-    const live = pickLive(await source.get().catch(() => []), isExpired, searchWords(message, history, g && g.role, null), 5, want);
+    const all = await source.get().catch(() => []); // the site's approved listings (the same ones the Jobs page shows), read from Firestore
+    const live = pickLive(all, isExpired, searchWords(message, history, g && g.role, null), 6, want);
+    const totals = counts(all, isExpired);
     const ck = live.length || want.open ? '' : cache.keyFor({ question: message, history, guide: g, lang: body.lang });
     const hit = cache.get(ck);
     if (hit) return send(res, 200, { reply: hit, live: [], search: '', qk: questionKey(message) });
@@ -94,11 +97,11 @@ module.exports = async (req, res) => {
 
     const plan = g ? `\nThe person is working toward: ${g.role}${g.level ? ' (current level: ' + g.level + ')' : ''}.${g.have.length ? ' Skills they have: ' + g.have.join(', ') + '.' : ''}${g.missing.length ? ' Skills still missing: ' + g.missing.join(', ') + '.' : ''}${g.qualification ? ' Qualification: ' + g.qualification + '.' : ''}${g.experience ? ' Experience: ' + g.experience + '.' : ''}${g.done.length ? ' Roadmap steps they finished: ' + g.done.join(', ') + '.' + (g.next ? ' Next step: ' + g.next + '.' : '') + ' Mention this when it helps.' : ''}` : '';
     const asked = want.open ? `The person is asking for openings or courses. ${live.length ? 'Fyndr has ' + live.length + ' matching listing(s) below.' : 'Fyndr has NO matching listing right now.'}` : 'The person did not ask for openings.';
-    const data = `\n\nFyndr listings (approved, on Fyndr now; the ONLY openings you may mention): ${JSON.stringify(live.map(({ id, ...x }) => x))}\n${asked}`;
+    const data = `\n\nFyndr listings (approved, on Fyndr now; the ONLY openings you may mention): ${JSON.stringify(live.map(({ id, ...x }) => x))}\nOpen on Fyndr right now (all listings, by type): ${JSON.stringify(totals)}\n${asked}`;
     try {
-        const r = await withKeys(pool, key => { const p = provider(key, AI_BASE, AI_MODEL); return fetch(p.url, {
+        const r = await withKeys(pool, key => { const p = provider(key, AI_BASE, AI_MODEL); return post(p.url, {
             method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(p.timeout),
-            body: JSON.stringify({ ...p.extra, temperature: 0.3, max_tokens: 500, stream: !!body.stream, messages: [{ role: 'system', content: RULES + data + plan + extras(g, body.lang) }, ...history, { role: 'user', content: message }] })
+            body: JSON.stringify({ ...p.extra, temperature: 0.3, max_tokens: 1500, stream: !!body.stream, messages: [{ role: 'system', content: RULES + data + plan + extras(g, body.lang) }, ...history, { role: 'user', content: message }] })
         }); });
         if (r.status === 429) return send(res, 503, { error: 'The guide is busy right now. Please try again in a little while.' });
         if (!r.ok) console.warn('AI provider answered', r.status);
@@ -110,12 +113,13 @@ module.exports = async (req, res) => {
                 all += t;
                 res.write(JSON.stringify({ t }) + '\n');
             }
-            all = all.trim().slice(0, 1500);
+            all = all.trim().slice(0, 2500);
+            all = ground(all, { live, open: want.open }).reply; // the finished reply may carry one soft note; the browser replaces the streamed text with it
             all && cache.set(ck, all);
             return res.end(all ? JSON.stringify({ done: true, reply: all, live, search: '', qk: questionKey(message) }) + '\n' : '');
         }
         const d = await r.json();
-        const text = String(d?.choices?.[0]?.message?.content || '').trim().slice(0, 1500);
+        const text = ground(String(d?.choices?.[0]?.message?.content || '').trim().slice(0, 2500), { live, open: want.open }).reply;
         if (!text) return send(res, 503, { error: 'The guide is offline right now. Please try again later.' });
         cache.set(ck, text);
         return send(res, 200, { reply: text, live, search: '', qk: questionKey(message) });

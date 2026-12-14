@@ -150,6 +150,7 @@ export function areaOf(text) {
 //       | { kind: 'area', area, roles } no job named, but the area is clear
 //       | { kind: 'none' }
 export function understand(text) {
+    text = String(text || '').replace(/\bdevs?\b/gi, 'developer'); // "dev" alone is too vague to pick one role: it becomes "developer", which asks which kind
     let r = rankRoles(text);
     let fuzzy = '';
     for (const fixed of correctTypos(text)) {

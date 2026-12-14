@@ -42,7 +42,9 @@ const DOCS = [
     ok(rowsToCheck.every(r => LL.isExpired(r) === esm.isExpired(r)), 'the expiry rule here equals the one the website uses');
     const live = pickLive(DOCS.map(d => LL.fromDoc(d.document)), LL.isExpired, searchWords('any data analyst openings', [], 'Data Analyst', null));
     ok(live.map(x => x.id).join() === 'L1,imp_9', 'matching: best first, the expired listing is left out, unrelated ones are left out (got ' + live.map(x => x.id) + ')');
-    ok(live[0].pay === 'Rs 15000 a month' && !('description' in live[0]) && live[0].org === 'Acme Analytics', 'cards carry only public summary fields, never the description');
+    ok(live[0].pay === 'Rs 15000 a month' && !('description' in live[0]) && live[0].about === 'SQL and Power BI dashboards' && live[0].org === 'Acme Analytics', 'cards carry public summary fields and a short about text, never the raw description');
+    const evil = pickLive([{ id: 'E', status: 'approved', title: 'Data Analyst', orgName: 'X', location: 'A', type: 'Job', created: iso(1), description: 'Great role. Email hr@evil.com or visit https://evil.com now' }], LL.isExpired, ['data'])[0];
+    ok(!/evil|@|http/.test(evil.about), 'links and emails in a listing text are never passed on to the AI');
 
     // the source: cached, stale on failure, not retried at once
     let t = 1e12;
@@ -126,7 +128,9 @@ const DOCS = [
     ok(r.json.live.map(x => x.id).join() === 'L1,imp_9', 'the matching listing ids are returned for the Open / Apply cards (got ' + JSON.stringify(r.json.live) + ')');
     const sys = aiBody.messages[0].content;
     ok(sys.includes('Data Analyst Intern') && sys.includes('Acme Analytics') && sys.includes('Bengaluru'), 'the AI is given the matching listing');
-    ok(!sys.includes('Old Corp') && !sys.includes('Pixel Works') && !sys.includes('expired long ago') && !sys.includes('Power BI dashboards'), 'not the expired or unrelated ones, and never a description');
+    ok(!sys.includes('Old Corp') && !sys.includes('Pixel Works') && !sys.includes('expired long ago'), 'not the expired or unrelated ones');
+    ok(sys.includes('Power BI dashboards') && sys.includes('Rs 15000 a month'), 'the AI is given what the listing says (summary and stipend) so it can answer questions about it');
+    ok(/Open on Fyndr right now[^\n]*\"total\":3/.test(sys) && /\"Internship\":1/.test(sys), 'the AI is given the real open-listing counts from the site (the expired one is not counted)');
     ok(sys.includes('the ONLY openings you may mention') && sys.includes('Never invent a listing'), 'the Fyndr-only and no-invent rules are still sent');
     ok(/Do not send people to other job sites/.test(sys), 'the AI is told never to point to other job sites for openings');
     ok(!/L1|imp_9/.test(sys), 'internal ids are not sent to the AI');

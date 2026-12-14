@@ -7,7 +7,7 @@
 //  - __BUILD__ is replaced by the server with a hash of the site files, so every deploy gets its own cache and the old one is deleted.
 // On static hosting (GitHub Pages) nothing replaces the token above, so the cache name is a fixed label.
 // CHANGE THE LABEL below whenever you publish a new version, so visitors drop the old cached files.
-const BUILD = '__BUILD__';
+const BUILD = 'mxmutudz';
 const CACHE = 'fyndr-' + (BUILD.indexOf('__') === 0 ? 'static-2026-12-12-guide-part5-v68' : BUILD);
 const SHELL = ['./', 'index.html', 'boot.js', 'css/app.css', 'js/main.js', 'favicon.png', 'img/logo.png', 'img/logo-dark.png', 'icons/icon-192.png'];
 const CONFIG_API = ['/api/firebase-config', '/api/phone-config'];

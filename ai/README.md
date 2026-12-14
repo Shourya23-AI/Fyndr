@@ -9,7 +9,7 @@ Only the question, the job, the skill list, qualification, experience, the roadm
 1. Make a free account at https://console.groq.com and create an API key.
 2. On the machine/host that runs `node server.js`, set:
    - `AI_API_KEY` = your key
-   - (optional) `AI_MODEL` = `llama-3.1-8b-instant` (default, fast) or `llama-3.3-70b-versatile` (smarter, tighter free limits)
+   - (optional) `AI_MODEL` = `openai/gpt-oss-120b` (default, fast) or `openai/gpt-oss-20b` (smarter, tighter free limits)
 3. Restart the server. On Render: Environment tab > add `AI_API_KEY`.
 
 Free plans have limits that apply to the whole site, not per student, and they can change. The server stops at `ASSISTANT_DAILY` (default 700) requests a day, and 10 per student per 10 minutes (`ASSISTANT_LIMIT`), and shows a polite "busy" message. Check your limits at console.groq.com.
@@ -35,7 +35,11 @@ The AI now answers **any** question (careers, studies, coding, general knowledge
 - `server/lib/scope.js` only refuses empty messages and attempts to change the rules or reveal the prompt (free, no AI call). It also reads whether the person wants to *see* openings (`intent()`).
 - **Jobs and internships come only from Fyndr's own approved, non-expired listings.** The AI may not name any opening, company or stipend from memory, and may not send people to other job sites. If nothing matches it says Fyndr has none right now and points to the Jobs & Internships page.
 - When someone asks to see openings ("show me jobs", "any internships?") and no word matches, the newest Fyndr listings of the right type are used instead of nothing (`pickLive` in `match.js`). The cards under the answer come only from what the server matched.
+- The AI reads the same listings the Jobs page shows (`GET /api/listings`: approved and not expired, posted by employers or auto-imported). For each match it gets title, org, type, place, pay, duration, remote and a 320-character summary of the listing's text (links and emails removed), plus the real open-listing counts by type. It answers questions about a listing only from those fields.
 - A typed question works at any step of the guide, even before a dream job is picked.
+- **Soft guardrail** (`server/lib/ground.js`): the AI stays flexible, but if a reply points to other job sites, or talks about concrete openings when Fyndr has none, one friendly note is added. Nothing is blocked or replaced.
+- **Smarter matching** (`match.js`): short forms and spellings (dev, BLR, bangalore, interning, wfh...) find the right listings. Add more to `ALIAS`.
+- Replies can be longer when asked for (plans, letters, mock interviews): up to about 300 words.
 - Replies that depend on listings are never cached.
 
 ## Your own Llama with Ollama (optional)
@@ -82,7 +86,7 @@ Set them where the server runs (Render: Environment tab; Vercel: Settings, Envir
 |---|---|---|
 | `AI_API_KEY` | none | One key (Groq works). A key starting `nvapi-` goes to NVIDIA instead. |
 | `AI_API_KEYS` | none | Many keys separated by commas. Use this on Vercel/Render. `api-keys/keys.txt` works on your own computer only. |
-| `AI_MODEL` | `llama-3.1-8b-instant` | Model name for the hosted provider. |
+| `AI_MODEL` | `openai/gpt-oss-120b` | Model name for the hosted provider. |
 | `AI_BASE_URL` | Groq | Any OpenAI-compatible API. |
 | `NVIDIA_MODEL` | `nvidia/nemotron-3-ultra-550b-a55b` | Model used for `nvapi-` keys. |
 | `ASSISTANT` | on | `off` turns the guide's AI off. |

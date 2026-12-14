@@ -5,22 +5,23 @@ const fs = require('fs');
 const path = require('path');
 const { db } = require('../db/store');
 const expiryRule = require('./expiry');
-const { extras, provider } = require('./reply-extras');
+const { post, extras, provider } = require('./reply-extras');
 const { gate, intent, BLOCKED } = require('./scope');
 const { RULES } = require('./rules');
+const { ground } = require('./ground');
 const { cache, budget, questionKey } = require('./answer-cache');
 
 // Free route: set AI_API_KEY (a Groq key works) and the server talks to that OpenAI-compatible API. Without a key it uses Ollama (your own Llama).
 const { pool, withKeys } = require('./api-keys'); // one or many keys (api-keys/keys.txt, AI_API_KEYS, AI_API_KEY): the next one is used when a key runs out
 const AI_BASE = (process.env.AI_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
-const AI_MODEL = process.env.AI_MODEL || 'llama-3.1-8b-instant';
+const AI_MODEL = process.env.AI_MODEL || 'openai/gpt-oss-120b';
 const OLLAMA_URL = (process.env.OLLAMA_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'fyndr'; // the model made from ai/Modelfile (ollama create fyndr -f ai/Modelfile)
 // The daily allowance (ASSISTANT_DAILY, default 700 for the whole site) lives in answer-cache.js: only real AI calls spend it, never refusals or cached replies.
 const TIMEOUT_MS = Number(process.env.OLLAMA_TIMEOUT_MS) || 60000;
 const CATALOG = path.join(__dirname, '..', '..', 'public', 'catalog');
 
-const { words, oneLine, top, searchWords, pickLive } = require('./match'); // shared with the Vercel function
+const { words, oneLine, top, searchWords, pickLive, counts } = require('./match'); // shared with the Vercel function
 
 // The built-in catalog is a list of compact rows. For the assistant only the distinct topics and roles matter.
 let topics = null;
@@ -63,12 +64,13 @@ async function retrieve(question, history, me, guide) {
     const t = loadTopics();
     const isExpired = await expiryRule();
     const want = intent([question, ...(history || []).filter(m => m.role === 'user').slice(-1).map(m => m.content)].join(' '));
-    const live = pickLive(db.listings, isExpired, ws, 5, want);
+    const live = pickLive(db.listings, isExpired, ws, 6, want);
+    const totals = counts(db.listings, isExpired); // the same approved, not-expired listings that GET /api/listings serves
     // Role entries are skill information only (not openings, not on Fyndr as listings): the model is told so, and they carry no cities or links.
     const roles = want.open && !ws.length ? [] : top(t.jobs, x => (x.title + ' ' + x.skills + ' ' + x.cat).toLowerCase(), ws, 4)
         .map(x => ({ role: x.title, skills: x.skills }));
     const courses = top(t.courses, x => (x.title + ' ' + x.skills + ' ' + x.cat).toLowerCase(), ws, 5).map(x => ({ topic: x.title, skills: x.skills }));
-    return { live, roles, courses, want, search: ws.slice(0, 4).join(' ') };
+    return { live, totals, roles, courses, want, search: ws.slice(0, 4).join(' ') };
 }
 
 
@@ -78,7 +80,7 @@ function buildMessages(question, history, ctx, me, guide) {
     const who = !guide && me && me.skills?.length ? `Person's skills: ${me.skills.slice(0, 10).map(x => oneLine(x, 40)).join(', ')}` : '';
     const plan = guide ? `\nThe person is working toward: ${guide.role}${guide.level ? ' (current level: ' + guide.level + ')' : ''}.${guide.have.length ? ' Skills they already have: ' + guide.have.join(', ') + '.' : ''}${guide.missing.length ? ' Skills still missing: ' + guide.missing.join(', ') + '.' : ''}${guide.qualification ? ' Qualification: ' + guide.qualification + '.' : ''}${guide.experience ? ' Experience: ' + guide.experience + '.' : ''} Tailor the answer to this.${progressLine(guide)}` : '';
     const asked = ctx.want && ctx.want.open ? `The person is asking for openings or courses. ${ctx.live.length ? 'Fyndr has ' + ctx.live.length + ' matching listing(s) below.' : 'Fyndr has NO matching listing right now.'}` : 'The person did not ask for openings.';
-    const data = `Fyndr listings (approved, on Fyndr now; the ONLY openings you may mention): ${JSON.stringify(ctx.live.map(({ id, ...x }) => x))}\n${asked}\nBackground only, NOT openings (skills for roles and course topics): ${JSON.stringify({ roleSkills: ctx.roles, courseTopics: ctx.courses })}\n${who}${plan}`;
+    const data = `Fyndr listings (approved, on Fyndr now; the ONLY openings you may mention): ${JSON.stringify(ctx.live.map(({ id, ...x }) => x))}\nOpen on Fyndr right now (all listings, by type): ${JSON.stringify(ctx.totals || {})}\n${asked}\nBackground only, NOT openings (skills for roles and course topics): ${JSON.stringify({ roleSkills: ctx.roles, courseTopics: ctx.courses })}\n${who}${plan}`;
     return [{ role: 'system', content: RULES + '\n\n' + data }, ...history, { role: 'user', content: question }];
 }
 
@@ -115,13 +117,13 @@ async function ask(question, history, me, guideIn, lang) {
     try {
         const hosted = pool.count() > 0;
         const r = hosted
-            ? await withKeys(pool, key => { const p = provider(key, AI_BASE, AI_MODEL); return fetch(p.url, {
+            ? await withKeys(pool, key => { const p = provider(key, AI_BASE, AI_MODEL); return post(p.url, {
                 method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, signal: ctl.signal,
-                body: JSON.stringify({ ...p.extra, messages, temperature: 0.3, max_tokens: 500 })
+                body: JSON.stringify({ ...p.extra, messages, temperature: 0.3, max_tokens: 1500 })
             }); })
             : await fetch(OLLAMA_URL + '/api/chat', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
-                body: JSON.stringify({ model: OLLAMA_MODEL, stream: false, messages, options: { temperature: 0.3, num_predict: 500, num_ctx: 4096 } })
+                body: JSON.stringify({ model: OLLAMA_MODEL, stream: false, messages, options: { temperature: 0.3, num_predict: 700, num_ctx: 4096 } })
             });
         if (r.status === 429) {
             const e = new Error('provider rate limit');
@@ -132,12 +134,13 @@ async function ask(question, history, me, guideIn, lang) {
             throw new Error('AI provider answered ' + r.status);
         }
         const d = await r.json();
-        const text = String(hosted ? d?.choices?.[0]?.message?.content : d?.message?.content || '').trim().slice(0, 1500);
+        const text = String(hosted ? d?.choices?.[0]?.message?.content : d?.message?.content || '').trim().slice(0, 2500);
         if (!text) {
             throw new Error('Empty answer');
         }
-        cache.set(ck, text);
-        return { reply: text, live: ctx.live, search: ctx.search, qk: questionKey(question) };
+        const g2 = ground(text, { live: ctx.live, open: ctx.want.open }).reply;
+        cache.set(ck, g2);
+        return { reply: g2, live: ctx.live, search: ctx.search, qk: questionKey(question) };
     } finally {
         clearTimeout(timer);
     }
