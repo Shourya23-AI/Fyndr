@@ -99,3 +99,15 @@ h1, h2, h3 { text-wrap: balance; }
 @media (max-width: 640px) { .btn-primary, .btn-line { min-height: 46px; } }
 body::before { opacity: .06; }
 .lp-copy h1 { font-size: clamp(2.2rem, 5vw, 3.8rem); }
+/* no hard colour edges: these glow boxes were clipped at their borders (the page's own soft wash stays) */
+.hero::before, .org-hero::before, .lp-guide::before { display: none; }
+.gd-intro { margin-inline: auto; }
+.mh-guide-top { text-align: center; }
+/* guide chat: header and messages share one surface, split by a thin line */
+.gd-top, :root[data-theme=dark] .gd-top { background: var(--white); }
+.gd-msgs, :root[data-theme=dark] .gd-msgs { background: var(--white); }
+/* landing closing band fades in and out instead of stopping at an edge */
+.lp-end { background: linear-gradient(transparent, var(--yellow-soft) 30%, var(--yellow-soft) 70%, transparent); border: 0; }
+.lp-guide > .gd-intro { grid-column: 1 / -1; justify-self: center; margin-inline: auto !important; }
+.gd .gd-top, .gd .gd-msgs { background: var(--white) !important; }
+.gd-intro .lead { margin-inline: auto !important; }
