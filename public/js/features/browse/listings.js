@@ -84,6 +84,8 @@ export async function loadListings(mineP) {
         const city = cityIn(S.f.loc);
         S.cnote = jobFind(S.f.q, city && city[0], ls.length) + (S.cnote || '');
     }
+    const rail = document.getElementById?.('rail');
+    if (rail) rail.hidden = cleanQuery(S.f.q).length > 1; // no unrelated suggestions while searching
     drawListings();
 }
 // "Looking for X?" card for the Jobs page: where to find openings for anything searched, whether or not Fyndr lists it.
@@ -92,11 +94,15 @@ function jobFind(q, city, found) {
     return `<article class="cfind"><h3>Looking for “${esc(t)}”${city ? ' in ' + esc(city) : ''}?</h3><p>${found ? `${found.toLocaleString()} matching ${found === 1 ? 'listing is' : 'listings are'} below. ` : 'Nothing on Fyndr matches this exact search yet, but you can look on any of these. '}Each link opens that job board's own live search, so you see what is open today. Fyndr has not checked the openings you will find there.</p>
 <div class="cf-links">${jobLinks(t, city).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow"><b>${esc(n)}</b><span>live search</span></a>`).join('')}</div></article>`;
 }
+// Coding and business sites are only offered when the search is about their subject (no CS50 under "nursing").
+const TECH = /\b(cod|program|python|java|c\+\+|web|data|software|computer|cs\b|ai\b|ml\b|machine|cloud|network|cyber|sql|linux|excel|app|develop|devops|electronic|bca|mca|btech)/i;
+const BIZ = /\b(market|sales|seo|business|advertis|digital|bba|mba)/i;
+const fits = (name, t) => (/CS50|Coding Ninjas|Spoken|Cisco|AWS|Oracle|IBM|Infosys|Brilliant/.test(name) ? TECH.test(t) : /HubSpot|Google Digital/.test(name) ? BIZ.test(t) || TECH.test(t) : true);
 // "Looking for X?" card for the Courses page: where to find a course on anything searched, whether or not Fyndr lists it.
 function courseFind(q, found) {
     const t = cleanQuery(q);
     return `<article class="cfind"><h3>Looking for “${esc(t)}”?</h3><p>${found ? `${found.toLocaleString()} matching ${found === 1 ? 'course is' : 'courses are'} below. ` : 'Fyndr has no listing for this exact topic yet, but you can find it on any of these. '}Each link opens that provider’s own search for it, so you can compare level, price and certificate there.</p>
-<div class="cf-links">${providerLinks(t).map(([n, what, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow"><b>${esc(n)}</b><span>${esc(what)}</span></a>`).join('')}</div></article>`;
+<div class="cf-links">${providerLinks(t).filter(([n]) => fits(n, t)).map(([n, what, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow"><b>${esc(n)}</b><span>${esc(what)}</span></a>`).join('')}</div></article>`;
 }
 // Card telling people that a big company they searched for hires on its own careers page. Only on the jobs page, only when the search
 // names such a company and Fyndr has no real openings from it. (When the Internships / Jobs tab is on, the other kind is checked too,

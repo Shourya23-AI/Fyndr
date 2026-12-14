@@ -111,3 +111,12 @@ body::before { opacity: .06; }
 .lp-guide > .gd-intro { grid-column: 1 / -1; justify-self: center; margin-inline: auto !important; }
 .gd .gd-top, .gd .gd-msgs { background: var(--white) !important; }
 .gd-intro .lead { margin-inline: auto !important; }
+
+/* guide page: helpful side columns, moved under the chat on narrower screens */
+.gd-wrap { display: grid; grid-template-columns: 220px minmax(0, 1fr) 220px; gap: 20px; align-items: start; max-width: 1420px; margin: 0 auto; padding-inline: 16px; }
+.gd-wrap > .lp-guide { width: 100%; min-width: 0; padding-inline: 0; }
+.gd-side { display: grid; gap: 8px; position: sticky; top: 90px; }
+.gd-side h2 { font-size: 16px; margin: 0 0 4px; }
+.gd-side button { text-align: left; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); font: inherit; font-size: 14px; }
+.gd-side button:hover { border-color: var(--green); }
+@media (max-width: 1099px) { .gd-wrap { grid-template-columns: 1fr; } .gd-side { position: static; order: 2; } }

@@ -46,7 +46,10 @@ const hayOf = x => {
 // Same rules as the server's listing search: type, free text, location.
 export function filterCatalog(rows, qs) {
     const q = new URLSearchParams(qs || '');
-    const ws = words(q.get('q'));
+    // "bsc nursing" should find nursing courses: a degree name alone must not empty the results
+    const all = words(q.get('q'));
+    const core = all.filter(w => !/^(bsc|msc|bcom|mcom|ba|ma|btech|mtech|bba|mba|bca|mca|course|courses)$/.test(w));
+    const ws = core.length ? core : all;
     const t = q.get('type');
     const l = (q.get('loc') || '').toLowerCase();
     const types = t ? t.split(',') : null;
