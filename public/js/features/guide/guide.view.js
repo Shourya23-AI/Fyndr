@@ -42,7 +42,7 @@ export function mountGuide(me) {
     root.innerHTML = `<div class="gd-intro"><h2>Tell us your dream job. We will map the way there.</h2><p class="lead">Answer a few quick questions and get an honest check of where you stand, what is missing and what to learn first.</p></div>
 <div class="gd" role="region" aria-label="Career guide chat"><div class="gd-top"><span class="gd-av" aria-hidden="true">F</span><div class="gd-who"><b>Fyndr guide</b><small>Your answers stay in this browser until you ask the guide a question.</small></div><select class="gd-lang" aria-label="Language">${LANGS.map(l => `<option value="${l[0]}"${l[0] === getLang() ? ' selected' : ''}>${l[1]}</option>`).join('')}</select><button type="button" class="gd-reset" data-act="guide-reset">Start over</button></div>
 <div class="gd-msgs" id="gd-msgs" role="log" aria-live="polite"></div><div class="gd-quick" id="gd-quick"></div>
-<form class="gd-form" data-form="guide" autocomplete="off"><input id="gd-in" name="msg" maxlength="200" aria-label="Your answer" placeholder="Type your dream job"><button class="gd-send" aria-label="Send">${SEND}</button></form><p class="err gd-err"></p></div>
+<form class="gd-form" data-form="guide" autocomplete="off"><input id="gd-in" name="msg" maxlength="200" aria-label="Your answer" placeholder="Type your dream job, or ask me anything"><button class="gd-send" aria-label="Send">${SEND}</button></form><p class="err gd-err"></p></div>
 <section class="gd-prev" id="gd-prev" aria-label="Previous chats" hidden></section>`;
     root.querySelector('.gd-lang').onchange = e => {
         setLang(e.target.value);
@@ -128,7 +128,7 @@ async function greet(id) {
     const keep = loadRoadmap();
     await flow(async () => {
         await say(id, getLang() === 'en' ? `Hi${first ? ' ' + esc(first) : ''}! I am the Fyndr career guide.` : tr('hello'), tr('job'));
-        ask('job', 'Type your dream job, e.g. Data analyst', [...(keep ? [['Open my saved roadmap: ' + keep.role.title, 'x', 'saved']] : []), ...(back ? [['Continue: ' + back.title, back.id, 'role']] : []), ...EXAMPLES.map(t => [t, t, 'job']), ...toolChips(false)]);
+        ask('job', 'Type your dream job, or ask anything, e.g. internships in Bengaluru', [...(keep ? [['Open my saved roadmap: ' + keep.role.title, 'x', 'saved']] : []), ...(back ? [['Continue: ' + back.title, back.id, 'role']] : []), ...EXAMPLES.map(t => [t, t, 'job']), ...toolChips(false)]);
     });
     if (pending && g && g.id === id) {
         await drain(); // the job was typed on the landing page before the chat was ready
@@ -162,7 +162,7 @@ export function pick(label, value, kind) {
             return ({ roadmap, save: saveIt, share: shareIt, saved: openSaved, forget: forgetIt })[kind](id);
         }
         if (kind === 'aiask') {
-            await say(id, getLang() === 'en' ? 'Ask me anything about this path, for example: what should I build first, how do I show these skills on a resume, or how do I prepare for the interview.' : tr('ask'), '<small>Only your question, this job and your skill list are sent to the AI that answers. Your name and email are not.</small>');
+            await say(id, getLang() === 'en' ? 'Ask me anything: openings on Fyndr (for example "internships in Bengaluru"), what to build first, how to show a skill on a resume, interview prep, or any general question.' : tr('ask'), '<small>Only your question and, if you picked one, your job and skill list are sent to the AI that answers. Your name and email are not.</small>');
             return ask('aiq', 'Type your question', [['Back to my plan', 'x', 'back']]);
         }
         if (kind === 'back') {
@@ -205,6 +205,10 @@ async function step(id, t, s) {
         return (await import('./guide.tools.js')).step(kit(), id, t, s);
     }
     if (s === 'aiq') {
+        return aiAnswer(id, t);
+    }
+    if ((s === 'job' || s === 'change') && typedKind(t) === 'question' && !/^\s*(what can you do|who are you|help)\W*$/i.test(t)) {
+        g.step = 'aiq'; // a real question ("any internships in Bengaluru?") is answered by the AI at once, no dream job needed first
         return aiAnswer(id, t);
     }
     if (s === 'job' || s === 'change') {
@@ -277,7 +281,7 @@ async function aiAnswer(id, t) {
         wait && wait.remove();
         if (alive(id)) {
             if (a.blocked) {
-                put('bot', esc(tr('refused') || a.reply)); // a fixed refusal: no thumbs, but staff can see what was refused
+                put('bot', esc(a.reply)); // a fixed reply (rule-changing attempt): no thumbs, but staff can see what was refused
                 logRefused(t, a);
             } else {
                 const row = answerRow(a.reply, a.index);
@@ -289,7 +293,7 @@ async function aiAnswer(id, t) {
         wait && wait.remove();
         alive(id) && put('bot', getLang() === 'en' ? esc(e.message || tr('fail')) + ' You can still use the plan above.' : tr('fail'));
     }
-    alive(id) && ask('aiq', 'Ask another question', g.role ? [['Back to my plan', 'x', 'back']] : [['Start a new chat', 'x', 'reset']]);
+    alive(id) && ask('aiq', 'Ask another question', g.role ? [['Back to my plan', 'x', 'back']] : [['Check a dream job', 'x', 'change'], ['Start a new chat', 'x', 'reset']]);
 }
 export async function rateIt(b, index, s) {
     await rateAnswer(Number(index), s === 'up' ? 1 : -1);

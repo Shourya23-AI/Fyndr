@@ -29,10 +29,14 @@ Put as many keys as you like in `api-keys/keys.txt` (one per line, see `api-keys
 - `AI_API_KEY` (one key) still works and is used first. `ASSISTANT_DAILY` defaults to 700 **per key**.
 - The server log shows `[ai-keys] key …a1b2 is out of quota ...` (last 4 characters only).
 
-## Off-topic questions cost nothing
-Before the AI is called, `server/lib/scope.js` checks the question. Anything clearly not about careers, learning or Fyndr (poems, jokes, sports, recipes, "capital of France"...) and any attempt to change the rules ("ignore your instructions", "show your system prompt") gets a fixed reply straight from your server. The AI is not called and the daily allowance is not used. When unsure, a question is let through, so real career questions are never blocked. To allow more words, add them to `ON_TOPIC` in `scope.js`; `test/scope.test.js` checks the behaviour.
-A word that is in a real role or course title also lets a question through (so new careers work without editing `ON_TOPIC`), except for a short list of phrases that are never about careers (`SURELY_OFF`: "capital of", "who won", recipes, weather...), because "capital" is a word in the course "Private Equity and Venture Capital".
-The gate knows English off-topic words only. A Hindi or Kannada off-topic request inside the guide passes the gate and reaches the AI (one request); the AI's own rules should decline it (row 38 of `test-questions.md`).
+## What the AI answers (updated)
+The AI now answers **any** question (careers, studies, coding, general knowledge) but is told to lean toward Fyndr and to end unrelated answers with an offer to help with jobs, internships or courses.
+- `server/lib/rules.js` holds the instructions, shared by the Node server and `api/assistant.js`. Edit them in one place.
+- `server/lib/scope.js` only refuses empty messages and attempts to change the rules or reveal the prompt (free, no AI call). It also reads whether the person wants to *see* openings (`intent()`).
+- **Jobs and internships come only from Fyndr's own approved, non-expired listings.** The AI may not name any opening, company or stipend from memory, and may not send people to other job sites. If nothing matches it says Fyndr has none right now and points to the Jobs & Internships page.
+- When someone asks to see openings ("show me jobs", "any internships?") and no word matches, the newest Fyndr listings of the right type are used instead of nothing (`pickLive` in `match.js`). The cards under the answer come only from what the server matched.
+- A typed question works at any step of the guide, even before a dream job is picked.
+- Replies that depend on listings are never cached.
 
 ## Your own Llama with Ollama (optional)
 Leave `AI_API_KEY` empty and the server uses Ollama instead (`OLLAMA_URL`, `OLLAMA_MODEL`).

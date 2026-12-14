@@ -16,6 +16,7 @@ const ORDER = [
     'pages/setup.css',
     'pages/notify.css',
     'pages/states.css',
+    'pages/polish.css',
     'base/dark.css'
 ];
 const mini = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/\s*([{};,>])\s*/g, '$1').replace(/;}/g, '}').trim();

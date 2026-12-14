@@ -20,9 +20,12 @@ globalThis.document = { querySelector: () => null };
     assert.strictEqual(P.progressId('UI / UX Designer'), 'ui-ux-designer');
 
     const list = [{ id: 'a', title: 'Data Analyst Intern', orgName: '<b>x</b>', location: 'Pune' }, { id: 'b', title: 'Chef' }];
-    assert.deepStrictEqual(M.matchOpenings(list, [], 'how do I prepare?', 'Data analyst').map(x => x.id), ['a']);
+    // the server is the judge of which Fyndr listings fit: an empty list from it means no cards (no guessing from title words)
+    assert.deepStrictEqual(M.matchOpenings(list, [], 'how do I prepare?', 'Data analyst').map(x => x.id), []);
+    // with no answer from the server at all (an old reply, an offline fallback) the title words are used, still only on Fyndr's own listings
+    assert.deepStrictEqual(M.matchOpenings(list, undefined, 'how do I prepare?', 'Data analyst').map(x => x.id), ['a']);
     assert.deepStrictEqual(M.matchOpenings(list, [{ id: 'b' }], 'x', '').map(x => x.id), ['b']);
-    assert.strictEqual(M.matchOpenings(list, [], 'how do I write a resume', '').length, 0);
+    assert.strictEqual(M.matchOpenings(list, undefined, 'how do I write a resume', '').length, 0);
     const esc = v => String(v).replace(/</g, '&lt;');
     assert.strictEqual(M.matchCards([], esc), '');
     const html = M.matchCards([list[0]], esc);

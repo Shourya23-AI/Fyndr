@@ -10,6 +10,9 @@ export function matchOpenings(listings, live, question, role, max = 3) {
     if (found.length) {
         return found.slice(0, max);
     }
+    if (Array.isArray(live)) {
+        return []; // the server looked through Fyndr's listings and found none for this question: show no cards (no guessing from title words)
+    }
     const want = new Set(words(question + ' ' + (role || '')));
     return all.map(l => [words(l.title).filter(w => want.has(w)).length, l]).filter(([n]) => n > 0)
         .sort((a, b) => b[0] - a[0]).slice(0, max).map(([, l]) => l);
