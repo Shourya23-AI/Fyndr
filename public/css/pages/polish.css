@@ -91,3 +91,11 @@
 :root[data-theme=dark] .mh .gd-row.me .gd-bub{color:var(--on-accent,#07120d)}
 .mh .gd-msgs{height:clamp(380px,62vh,640px)}
 .mh .gd-quick{max-height:132px;overflow-y:auto;padding-top:8px;border-top:1px solid var(--line-soft);background:var(--white)}
+
+/* small readability and keyboard touch-ups */
+:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+h1, h2, h3 { text-wrap: balance; }
+.gd-bub { line-height: 1.6; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .btn-primary, .btn-line { min-height: 46px; } }
+body::before { opacity: .06; }
+.lp-copy h1 { font-size: clamp(2.2rem, 5vw, 3.8rem); }
